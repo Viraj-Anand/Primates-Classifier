@@ -137,7 +137,7 @@ Conv2D(10) → AvgPool → Conv2D(20) → AvgPool → Flatten → Dense(120) →
 
 ## Testing
 
-See [TESTING.md](TESTING.md). 10 tests; CI runs them on Python 3.11 and 3.12.
+See [TESTING.md](TESTING.md). 12 tests; CI runs them on Python 3.11 and 3.12.
 
 ## Tested with
 
