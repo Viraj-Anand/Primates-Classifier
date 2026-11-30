@@ -51,6 +51,10 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 
+# pytest tmp_path output (TEMP may point at the repo)
+pytest-of-*/
+.pytest_tmp/
+
 # Translations
 *.mo
 *.pot
