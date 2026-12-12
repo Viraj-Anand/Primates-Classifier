@@ -141,7 +141,7 @@ See [TESTING.md](TESTING.md). 12 tests; CI runs them on Python 3.11 and 3.12.
 
 ## Tested with
 
-Python 3.11, TensorFlow 2.21, numpy 2.4, Pillow 13, Windows 11, CPU only. `requirements.txt` allows TensorFlow 2.16–2.21; CI covers Python 3.11 and 3.12 on Ubuntu (the first CI run is the first time I will know that holds).
+Python 3.11, TensorFlow 2.21, numpy 2.4, Pillow 13, Windows 11, CPU only. `requirements.txt` allows TensorFlow 2.16–2.21; CI installs from it and passes on Python 3.11 and 3.12 on Ubuntu.
 
 ## The notebook
 
