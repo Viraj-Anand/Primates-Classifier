@@ -63,7 +63,7 @@ def git_commit():
     try:
         return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], stderr=subprocess.DEVNULL,
                                        cwd=Path(__file__).parent, text=True).strip()
-    except Exception:
+    except (OSError, subprocess.CalledProcessError):  # git not installed / not a checkout
         return "unknown"
 
 
