@@ -8,6 +8,7 @@
 """
 import argparse
 import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -82,12 +83,32 @@ def webcam(model, classes, size, min_conf, index):
     cv2.destroyAllWindows()
 
 
+def positive_int(text):
+    try:
+        value = int(text)
+    except ValueError:
+        value = 0
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be a whole number of at least 1, got {text}")
+    return value
+
+
+def probability(text):
+    try:
+        value = float(text)
+    except ValueError:
+        value = math.nan
+    if not 0 <= value <= 1:  # also rejects nan
+        raise argparse.ArgumentTypeError(f"must be between 0 and 1, got {text}")
+    return value
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("photo", nargs="?")
     ap.add_argument("--model", default="primate_model.keras")
-    ap.add_argument("--top-k", type=int, default=3)
-    ap.add_argument("--min-confidence", type=float, default=0.0,
+    ap.add_argument("--top-k", type=positive_int, default=3)
+    ap.add_argument("--min-confidence", type=probability, default=0.0,
                     help="below this the answer is 'unknown' (try 0.70 for photos that may not be a primate)")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--explain", action="store_true", help="save a Grad-CAM heat-map")

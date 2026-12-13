@@ -48,6 +48,35 @@ def test_build_dataset_keeps_only_allowed_first_photos(tmp_path, monkeypatch):
     assert sorted(p.name for p in (tmp_path / "gorilla").iterdir()) == ["1.jpg", "5.jpg"]
 
 
+def test_build_dataset_keeps_credits_when_api_dies_and_skips_urlless(tmp_path, monkeypatch):
+    obs = [{"id": 1, "photos": [{"license_code": "cc0"}]},  # no url
+           {"id": 2, "photos": [{"license_code": "cc0", "url": "https://x/2/square.jpg"}]}]
+    calls = []
+
+    def fake_get(url):
+        if "api.inaturalist" in url:
+            calls.append(url)
+            if len(calls) > 1:
+                raise urllib.error.URLError("api down")
+            return json.dumps({"results": obs}).encode()
+        return b"jpeg"
+
+    monkeypatch.setattr(bd, "get", fake_get)
+    monkeypatch.setattr(bd.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sys, "argv", ["build_dataset.py", "--out", str(tmp_path), "--per-class", "5"])
+    with pytest.raises(urllib.error.URLError):
+        bd.main()
+    with open(tmp_path / "LICENSES.csv", encoding="utf-8") as f:
+        assert [r["file"] for r in csv.DictReader(f)] == ["2.jpg"]
+
+
+def test_build_dataset_rejects_per_class_below_one(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["build_dataset.py", "--per-class", "0"])
+    with pytest.raises(SystemExit) as e:
+        bd.main()
+    assert e.value.code == 2 and "--per-class" in capsys.readouterr().err
+
+
 def test_missing_model_or_sidecar_fails_before_tensorflow(tmp_path):
     model = tmp_path / "m.keras"
     with pytest.raises(SystemExit, match="m.keras not found"):
@@ -84,3 +113,12 @@ def test_explain_keeps_json_stdout_valid(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(predict, "save_overlay", lambda a, c, o: None)
     run_main(monkeypatch, str(photo), "--json", "--explain")
     assert json.loads(capsys.readouterr().out)["prediction"] == "a"
+
+
+@pytest.mark.parametrize("flag,value", [("--top-k", "0"), ("--top-k", "two"),
+                                        ("--min-confidence", "1.5"),
+                                        ("--min-confidence", "nan")])
+def test_bad_top_k_and_confidence_rejected(monkeypatch, capsys, flag, value):
+    with pytest.raises(SystemExit) as e:
+        run_main(monkeypatch, "x.jpg", flag, value)
+    assert e.value.code == 2 and flag in capsys.readouterr().err
