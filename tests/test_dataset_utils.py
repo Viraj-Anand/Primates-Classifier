@@ -59,6 +59,20 @@ def test_duplicates_stay_in_one_split(tmp_path):
         assert sum(any(p in {q for q, _ in s} for p in g) for s in sets) == 1
 
 
+def test_duplicate_clusters_chains_and_keeps_order(monkeypatch):
+    h = {k: np.zeros(64, bool) for k in "abcdef"}
+    h["b"][:4] = True          # 4 bits from a
+    h["c"][:8] = True          # 4 from b, 8 from a: joins via b
+    h["d"][:] = True
+    h["e"][:] = True
+    h["e"][0] = False          # 1 bit from d
+    h["f"][::2] = True         # far from everything
+    monkeypatch.setattr(du, "average_hash", h.__getitem__)
+    assert du.duplicate_clusters(list("abcdef")) == [list("abc"), list("de")]
+    assert du.duplicate_clusters(list("abcdef"), max_bits=0) == []
+    assert du.duplicate_clusters([]) == []
+
+
 def test_check_data_flags_too_few(tmp_path, capsys):
     for c in ("a", "b"):
         (tmp_path / c).mkdir()

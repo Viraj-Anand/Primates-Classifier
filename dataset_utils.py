@@ -66,8 +66,8 @@ def average_hash(path, size=8):
 
 def duplicate_clusters(paths, max_bits=NEAR_DUP_BITS):
     """Group photos that are byte-identical or look the same (hash distance <= max_bits).
-    Returns clusters with more than one photo. O(n^2): fine for a few thousand photos."""
-    hashes = [average_hash(p) for p in paths]
+    Returns clusters with more than one photo. O(n^2) comparisons, one numpy row op per photo."""
+    hashes = np.array([average_hash(p) for p in paths])
     parent = list(range(len(paths)))
 
     def find(i):
@@ -77,9 +77,9 @@ def duplicate_clusters(paths, max_bits=NEAR_DUP_BITS):
         return i
 
     for i in range(len(paths)):
-        for j in range(i + 1, len(paths)):
-            if np.count_nonzero(hashes[i] != hashes[j]) <= max_bits:
-                parent[find(i)] = find(j)
+        near = np.count_nonzero(hashes[i] != hashes[i + 1:], axis=1) <= max_bits
+        for j in np.flatnonzero(near) + i + 1:
+            parent[find(i)] = find(j)
     groups = {}
     for i, p in enumerate(paths):
         groups.setdefault(find(i), []).append(p)
