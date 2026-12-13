@@ -86,6 +86,13 @@ def duplicate_clusters(paths, max_bits=NEAR_DUP_BITS):
     return [g for g in groups.values() if len(g) > 1]
 
 
+def print_groups(groups, limit=10):
+    for g in groups[:limit]:
+        print("  " + "  ==  ".join(Path(p).name for p in g))
+    if len(groups) > limit:
+        print(f"  ... and {len(groups) - limit} more")
+
+
 def check_data(data_dir):
     """Print a preflight report. Returns True if training is possible."""
     classes, photos, skipped = scan(data_dir)
@@ -114,9 +121,9 @@ def check_data(data_dir):
     exact = [g for g in exact.values() if len(g) > 1]
     near = duplicate_clusters([p for p, _ in photos])
     print(f"Exact duplicate groups: {len(exact)}")
+    print_groups(exact)
     print(f"Near-duplicate groups (hash distance <= {NEAR_DUP_BITS}): {len(near)}")
-    for g in near[:10]:
-        print("  " + "  ==  ".join(Path(p).name for p in g))
+    print_groups(near)
     if near:
         print("  train.py keeps each group inside one split, so burst photos cannot leak between sets.")
     print("Result: " + ("OK to train." if ok else "NOT ready, fix the errors above."))

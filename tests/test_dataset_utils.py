@@ -85,3 +85,19 @@ def test_load_array_range_and_shape(folder):
     p = next((folder / "gorilla").iterdir())
     a = du.load_array(p)
     assert a.shape == (256, 256, 3) and 0 <= a.min() and a.max() <= 1
+
+
+def test_check_data_lists_exact_duplicates(folder, capsys):
+    cls = du.discover_classes(folder)[0]
+    src = sorted((folder / cls).iterdir())[0]
+    (folder / cls / ("copy_" + src.name)).write_bytes(src.read_bytes())
+    du.check_data(folder)
+    out = capsys.readouterr().out
+    assert "Exact duplicate groups: 1" in out
+    assert f"  {src.name}  ==  copy_{src.name}" in out
+
+
+def test_print_groups_caps_at_ten(capsys):
+    du.print_groups([[f"a{i}.jpg", f"b{i}.jpg"] for i in range(12)])
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 11 and lines[-1] == "  ... and 2 more"
