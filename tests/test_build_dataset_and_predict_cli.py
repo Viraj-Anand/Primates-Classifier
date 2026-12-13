@@ -122,3 +122,25 @@ def test_bad_top_k_and_confidence_rejected(monkeypatch, capsys, flag, value):
     with pytest.raises(SystemExit) as e:
         run_main(monkeypatch, "x.jpg", flag, value)
     assert e.value.code == 2 and flag in capsys.readouterr().err
+
+
+def test_build_dataset_rerun_keeps_existing_and_adds_no_duplicates(tmp_path, monkeypatch):
+    obs = [{"id": 1, "photos": [{"license_code": "cc0", "url": "https://x/1/square.jpg"}]}]
+    downloads = []
+
+    def fake_get(url):
+        if "api.inaturalist" in url:
+            page = url.split("&page=")[1].split("&")[0]
+            return json.dumps({"results": obs if page == "1" else []}).encode()
+        downloads.append(url)
+        return b"jpeg"
+
+    monkeypatch.setattr(bd, "get", fake_get)
+    monkeypatch.setattr(bd.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sys, "argv", ["build_dataset.py", "--out", str(tmp_path), "--per-class", "5"])
+    bd.main()
+    first = len(downloads)
+    bd.main()
+    assert len(downloads) == first  # nothing re-downloaded
+    with open(tmp_path / "LICENSES.csv", encoding="utf-8") as f:
+        assert len(list(csv.DictReader(f))) == len(bd.TAXA)

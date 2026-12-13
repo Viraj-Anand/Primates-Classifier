@@ -37,7 +37,13 @@ def main():
         ap.error("--per-class must be at least 1")
 
     out = Path(args.out)
-    rows = []
+    lic_path = out / "LICENSES.csv"
+    rows = {}  # (class, file) -> credit row; reruns keep photos already on disk with a credit
+    if lic_path.is_file():
+        with open(lic_path, newline="", encoding="utf-8") as f:
+            for row in list(csv.reader(f))[1:]:
+                if len(row) >= 2:
+                    rows.setdefault((row[0], row[1]), row)
     try:
         for cls, taxon in TAXA.items():
             (out / cls).mkdir(parents=True, exist_ok=True)
@@ -56,6 +62,9 @@ def main():
                     if lic not in ALLOWED or got >= args.per_class:
                         continue
                     name = f"{obs['id']}.jpg"
+                    if (cls, name) in rows and (out / cls / name).is_file():
+                        got += 1
+                        continue
                     url = photo.get("url")
                     if not url:
                         continue
@@ -65,7 +74,7 @@ def main():
                         print(f"skip {name}: {e}")
                         continue
                     (out / cls / name).write_bytes(data)
-                    rows.append([cls, name, obs["id"], lic, (obs.get("user") or {}).get("login", ""), obs.get("uri", "")])
+                    rows[(cls, name)] = [cls, name, obs["id"], lic, (obs.get("user") or {}).get("login", ""), obs.get("uri", "")]
                     got += 1
                     time.sleep(0.2)  # be polite to the API
                 page += 1
@@ -74,7 +83,7 @@ def main():
         with open(out / "LICENSES.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["class", "file", "observation_id", "license", "observer", "url"])
-            w.writerows(rows)
+            w.writerows(rows.values())
 
 
 if __name__ == "__main__":
