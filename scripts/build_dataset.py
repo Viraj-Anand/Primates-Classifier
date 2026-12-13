@@ -18,6 +18,7 @@ from pathlib import Path
 API = "https://api.inaturalist.org/v1/observations"
 TAXA = {"chimpanzee": "Pan troglodytes", "gorilla": "Gorilla", "orangutan": "Pongo"}
 LICENSES = "cc0,cc-by,cc-by-sa,cc-by-nc,cc-by-nc-sa"  # no -nd: we resize photos
+ALLOWED = set(LICENSES.split(","))
 
 
 def get(url):
@@ -44,12 +45,18 @@ def main():
             if not results:
                 break
             for obs in results:
-                photo = obs["photos"][0]
+                # the API filter matches if ANY photo qualifies, so check the first photo's own licence
+                photo = (obs.get("photos") or [{}])[0]
                 lic = photo.get("license_code")
-                if not lic or got >= args.per_class:
+                if lic not in ALLOWED or got >= args.per_class:
                     continue
                 name = f"{obs['id']}.jpg"
-                (out / cls / name).write_bytes(get(photo["url"].replace("square", "medium")))
+                try:
+                    data = get(photo["url"].replace("square", "medium"))
+                except OSError as e:  # one bad download must not lose the credits for the rest
+                    print(f"skip {name}: {e}")
+                    continue
+                (out / cls / name).write_bytes(data)
                 rows.append([cls, name, obs["id"], lic, (obs.get("user") or {}).get("login", ""), obs.get("uri", "")])
                 got += 1
                 time.sleep(0.2)  # be polite to the API

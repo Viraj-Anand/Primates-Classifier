@@ -1,0 +1,86 @@
+import csv
+import importlib.util
+import json
+import sys
+import urllib.error
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("numpy")
+pytest.importorskip("PIL")
+import numpy as np  # noqa: E402
+
+import predict  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("build_dataset", ROOT / "scripts" / "build_dataset.py")
+bd = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(bd)
+
+
+def test_build_dataset_keeps_only_allowed_first_photos(tmp_path, monkeypatch):
+    obs = [
+        {"id": 1, "photos": [{"license_code": "cc-by", "url": "https://x/1/square.jpg"}]},
+        {"id": 2, "photos": [{"license_code": "cc-by-nd", "url": "https://x/2/square.jpg"}]},  # resizing not allowed
+        {"id": 3, "photos": []},                                                                # no photo at all
+        {"id": 4, "photos": [{"license_code": "cc0", "url": "https://x/broken/square.jpg"}]},   # download fails
+        {"id": 5, "photos": [{"license_code": "cc0", "url": "https://x/5/square.jpg"}]},
+    ]
+    pages = {}
+
+    def fake_get(url):
+        if "api.inaturalist" in url:
+            taxon = url.split("taxon_name=")[1].split("&")[0]
+            pages[taxon] = pages.get(taxon, 0) + 1
+            return json.dumps({"results": obs if pages[taxon] == 1 else []}).encode()
+        if "broken" in url:
+            raise urllib.error.URLError("timed out")
+        return b"jpeg"
+
+    monkeypatch.setattr(bd, "get", fake_get)
+    monkeypatch.setattr(bd.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sys, "argv", ["build_dataset.py", "--out", str(tmp_path), "--per-class", "10"])
+    bd.main()
+    with open(tmp_path / "LICENSES.csv", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert {(r["class"], r["file"]) for r in rows} == {(c, n) for c in bd.TAXA for n in ("1.jpg", "5.jpg")}
+    assert sorted(p.name for p in (tmp_path / "gorilla").iterdir()) == ["1.jpg", "5.jpg"]
+
+
+def test_missing_model_or_sidecar_fails_before_tensorflow(tmp_path):
+    model = tmp_path / "m.keras"
+    with pytest.raises(SystemExit, match="m.keras not found"):
+        predict.load_model(str(model))
+    model.write_bytes(b"")
+    with pytest.raises(SystemExit, match=r"m\.classes\.json not found"):
+        predict.load_model(str(model))
+
+
+class FakeModel:
+    def predict(self, x, verbose=0):
+        return np.array([[0.9, 0.1]])
+
+
+def run_main(monkeypatch, *argv):
+    monkeypatch.setattr(predict, "load_model", lambda p: (FakeModel(), ["a", "b"], (8, 8)))
+    monkeypatch.setattr(sys, "argv", ["predict.py", *argv])
+    predict.main()
+
+
+def test_unreadable_photo_gives_one_line_error(tmp_path, monkeypatch):
+    bad = tmp_path / "notes.jpg"
+    bad.write_text("not an image")
+    for photo in (bad, tmp_path / "missing.jpg"):
+        with pytest.raises(SystemExit, match="cannot read"):
+            run_main(monkeypatch, str(photo))
+
+
+def test_explain_keeps_json_stdout_valid(tmp_path, monkeypatch, capsys):
+    from PIL import Image
+    photo = tmp_path / "p.jpg"
+    Image.new("RGB", (8, 8)).save(photo)
+    monkeypatch.setattr(predict, "grad_cam", lambda m, a: None)
+    monkeypatch.setattr(predict, "save_overlay", lambda a, c, o: None)
+    run_main(monkeypatch, str(photo), "--json", "--explain")
+    assert json.loads(capsys.readouterr().out)["prediction"] == "a"

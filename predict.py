@@ -19,13 +19,13 @@ import dataset_utils as du
 
 
 def load_model(path):
-    import tensorflow as tf
-    model = tf.keras.models.load_model(path)
     side = Path(path).with_suffix(".classes.json")
-    if not side.exists():
-        raise SystemExit(f"{side} not found: train.py writes it next to the model.")
+    for f in (Path(path), side):  # check before the slow TensorFlow import
+        if not f.exists():
+            raise SystemExit(f"{f} not found: train.py writes the model and its .classes.json together.")
     meta = json.loads(side.read_text())
-    return model, meta["classes"], tuple(meta["img_size"])
+    import tensorflow as tf
+    return tf.keras.models.load_model(path), meta["classes"], tuple(meta["img_size"])
 
 
 def describe(probs, classes, top_k, min_conf):
@@ -108,7 +108,10 @@ def main():
         return webcam(model, classes, size, args.min_confidence, args.source)
     if not args.photo:
         ap.error("give a photo, --source, or --demo")
-    arr = du.load_array(args.photo, size)
+    try:
+        arr = du.load_array(args.photo, size)
+    except OSError as e:  # missing file, or not an image (PIL's UnidentifiedImageError is an OSError)
+        raise SystemExit(f"cannot read {args.photo}: {e}")
     result = describe(model.predict(arr[None], verbose=0)[0], classes, args.top_k, args.min_confidence)
     if args.json:
         print(json.dumps({k: result[k] for k in ("prediction", "top")}))
@@ -119,7 +122,7 @@ def main():
     if args.explain:
         out = Path(args.photo).with_suffix(".gradcam.png")
         save_overlay(arr, grad_cam(model, arr), out)
-        print(f"Grad-CAM saved to {out}")
+        print(f"Grad-CAM saved to {out}", file=sys.stderr)  # stderr keeps --json output parseable
 
 
 if __name__ == "__main__":
