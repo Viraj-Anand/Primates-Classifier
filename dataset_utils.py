@@ -12,6 +12,7 @@ EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 MIN_PER_CLASS = 3        # below this a train/val/test split is impossible
 WARN_PER_CLASS = 30      # below this the test accuracy is mostly noise
 NEAR_DUP_BITS = 5        # perceptual-hash distance that counts as "the same photo"
+IGNORED_FILES = {"thumbs.db", "desktop.ini"}  # OS litter, not worth a warning
 DEMO_CLASSES = {"chimpanzee": (70, 50, 40), "gorilla": (60, 60, 65), "orangutan": (200, 110, 40)}
 
 
@@ -39,7 +40,10 @@ def scan(data_dir):
     photos, skipped = [], []
     for label, name in enumerate(classes):
         for p in sorted((Path(data_dir) / name).iterdir()):
-            if not p.is_file():
+            if p.is_dir():
+                skipped.append((str(p), "sub-folder ignored: photos must sit directly inside the class folder"))
+                continue
+            if not p.is_file() or p.name.startswith(".") or p.name.lower() in IGNORED_FILES:
                 continue
             ext = p.suffix.lower()
             if ext in (".heic", ".heif"):

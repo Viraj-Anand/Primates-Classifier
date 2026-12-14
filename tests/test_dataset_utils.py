@@ -108,3 +108,12 @@ def test_check_data_caps_skipped_list(folder, capsys):
         (folder / "gorilla" / f"bad{i}.jpg").write_text("x")
     du.check_data(folder)
     assert "  ... and 2 more" in capsys.readouterr().out
+
+
+def test_scan_ignores_os_litter_and_reports_subfolders(folder):
+    for n in (".DS_Store", "Thumbs.db", "desktop.ini"):
+        (folder / "gorilla" / n).write_bytes(b"x")
+    (folder / "gorilla" / "extra").mkdir()
+    _, photos, skipped = du.scan(folder)
+    assert len(photos) == 30
+    assert len(skipped) == 1 and "sub-folder" in skipped[0][1]

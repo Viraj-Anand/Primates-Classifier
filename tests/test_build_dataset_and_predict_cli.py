@@ -159,3 +159,8 @@ def test_epochs_must_be_positive():
     for bad in ("0", "-2", "x"):
         with pytest.raises(argparse.ArgumentTypeError):
             train.positive_int(bad)
+
+
+def test_photo_and_source_together_is_an_error(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit):
+        run_main(monkeypatch, str(tmp_path / "p.jpg"), "--source", "0")

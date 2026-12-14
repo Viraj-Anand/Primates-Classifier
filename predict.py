@@ -133,6 +133,8 @@ def main():
         du.synthetic_image(du.DEMO_CLASSES["gorilla"], 256, np.random.default_rng(1)).save(args.photo)
         print("\nDEMO: predicting on a generated image that is NOT a primate.")
     model, classes, size = load_model(args.model)
+    if args.source is not None and args.photo:
+        ap.error("give a photo or --source, not both")
     if args.source is not None:
         return webcam(model, classes, size, args.min_confidence, args.source)
     if not args.photo:
