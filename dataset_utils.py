@@ -113,8 +113,10 @@ def check_data(data_dir):
     print(f"Total usable photos: {len(photos)}")
     if skipped:
         print(f"Skipped files ({len(skipped)}):")
-        for path, why in skipped:
+        for path, why in skipped[:10]:
             print(f"  {path}: {why}")
+        if len(skipped) > 10:
+            print(f"  ... and {len(skipped) - 10} more")
     exact = {}
     for p, _ in photos:
         exact.setdefault(file_hash(p), []).append(p)

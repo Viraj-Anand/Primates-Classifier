@@ -101,3 +101,10 @@ def test_print_groups_caps_at_ten(capsys):
     du.print_groups([[f"a{i}.jpg", f"b{i}.jpg"] for i in range(12)])
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == 11 and lines[-1] == "  ... and 2 more"
+
+
+def test_check_data_caps_skipped_list(folder, capsys):
+    for i in range(12):
+        (folder / "gorilla" / f"bad{i}.jpg").write_text("x")
+    du.check_data(folder)
+    assert "  ... and 2 more" in capsys.readouterr().out
