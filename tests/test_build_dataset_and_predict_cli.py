@@ -144,3 +144,18 @@ def test_build_dataset_rerun_keeps_existing_and_adds_no_duplicates(tmp_path, mon
     assert len(downloads) == first  # nothing re-downloaded
     with open(tmp_path / "LICENSES.csv", encoding="utf-8") as f:
         assert len(list(csv.DictReader(f))) == len(bd.TAXA)
+
+
+@pytest.mark.parametrize("value", ["abc", "-1", "front"])
+def test_bad_camera_source_rejected(monkeypatch, value):
+    with pytest.raises(SystemExit):
+        run_main(monkeypatch, "--source", value)
+
+
+def test_epochs_must_be_positive():
+    import argparse
+    import train
+    assert train.positive_int("3") == 3
+    for bad in ("0", "-2", "x"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            train.positive_int(bad)

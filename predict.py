@@ -68,7 +68,9 @@ def save_overlay(arr, cam, out):
 
 def webcam(model, classes, size, min_conf, index):
     import cv2  # opencv-python, only needed for this mode
-    cap = cv2.VideoCapture(int(index))
+    cap = cv2.VideoCapture(index)
+    if not cap.isOpened():
+        raise SystemExit(f"cannot open camera {index}")
     while cap.isOpened():
         ok, frame = cap.read()
         if not ok:
@@ -93,6 +95,12 @@ def positive_int(text):
     return value
 
 
+def camera_index(text):
+    if not text.isdigit():
+        raise argparse.ArgumentTypeError(f"must be a camera number like 0, got {text}")
+    return int(text)
+
+
 def probability(text):
     try:
         value = float(text)
@@ -112,7 +120,7 @@ def main():
                     help="below this the answer is 'unknown' (try 0.70 for photos that may not be a primate)")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--explain", action="store_true", help="save a Grad-CAM heat-map")
-    ap.add_argument("--source", help="webcam index, e.g. 0")
+    ap.add_argument("--source", type=camera_index, help="webcam index, e.g. 0")
     ap.add_argument("--demo", action="store_true", help="train a 1-epoch demo model, predict on a generated image")
     args = ap.parse_args()
 

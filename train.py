@@ -21,6 +21,16 @@ import dataset_utils as du
 BATCH = 30
 
 
+def positive_int(text):
+    try:
+        value = int(text)
+    except ValueError:
+        value = 0
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be a whole number of at least 1, got {text}")
+    return value
+
+
 def build_model(num_classes, arch="flatten", img_size=du.IMG_SIZE):
     """arch='flatten' is the original network (about 9.2M parameters, 99.9% of them in the
     first Dense layer). arch='gap' swaps Flatten for GlobalAveragePooling2D (15,039 parameters).
@@ -90,7 +100,7 @@ def save_report(folder, metrics, matrix, classes):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", default="data", help="folder with one sub-folder per class")
-    ap.add_argument("--epochs", type=int, default=20)
+    ap.add_argument("--epochs", type=positive_int, default=20)
     ap.add_argument("--seed", type=int, default=42, help="drives the split and the training")
     ap.add_argument("--model-out", default="primate_model.keras")
     ap.add_argument("--arch", choices=["flatten", "gap", "transfer"], default="flatten", help="gap = far fewer parameters; transfer = pretrained MobileNetV2")
@@ -152,6 +162,7 @@ def main():
     for c, row in zip(classes, matrix):
         print(f"{c[:13]:<14}" + "".join(f"{n:>12}" for n in row))
 
+    Path(args.model_out).resolve().parent.mkdir(parents=True, exist_ok=True)
     model.save(args.model_out)
     sidecar = Path(args.model_out).with_suffix(".classes.json")
     sidecar.write_text(json.dumps({"classes": classes, "img_size": list(du.IMG_SIZE),
