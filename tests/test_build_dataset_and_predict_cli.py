@@ -164,3 +164,14 @@ def test_epochs_must_be_positive():
 def test_photo_and_source_together_is_an_error(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         run_main(monkeypatch, str(tmp_path / "p.jpg"), "--source", "0")
+
+
+def test_argument_errors_come_before_model_load(tmp_path, monkeypatch, capsys):
+    def boom(p):
+        raise AssertionError("model loaded before arguments were checked")
+    monkeypatch.setattr(predict, "load_model", boom)
+    for argv in (["p.jpg", "--source", "0"], []):
+        monkeypatch.setattr(sys, "argv", ["predict.py", *argv])
+        with pytest.raises(SystemExit) as e:
+            predict.main()
+        assert e.value.code == 2

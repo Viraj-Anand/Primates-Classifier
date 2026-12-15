@@ -124,6 +124,10 @@ def main():
     ap.add_argument("--demo", action="store_true", help="train a 1-epoch demo model, predict on a generated image")
     args = ap.parse_args()
 
+    if args.source is not None and args.photo:
+        ap.error("give a photo or --source, not both")
+    if not args.photo and args.source is None and not args.demo:
+        ap.error("give a photo, --source, or --demo")
     if args.demo:
         tmp = Path(tempfile.mkdtemp(prefix="primates_demo_"))
         args.model = str(tmp / "demo_model.keras")
@@ -133,12 +137,8 @@ def main():
         du.synthetic_image(du.DEMO_CLASSES["gorilla"], 256, np.random.default_rng(1)).save(args.photo)
         print("\nDEMO: predicting on a generated image that is NOT a primate.")
     model, classes, size = load_model(args.model)
-    if args.source is not None and args.photo:
-        ap.error("give a photo or --source, not both")
     if args.source is not None:
         return webcam(model, classes, size, args.min_confidence, args.source)
-    if not args.photo:
-        ap.error("give a photo, --source, or --demo")
     try:
         arr = du.load_array(args.photo, size)
     except OSError as e:  # missing file, or not an image (PIL's UnidentifiedImageError is an OSError)
