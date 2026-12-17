@@ -154,6 +154,10 @@ def main():
     ap.add_argument("--list-classes", action="store_true",
                     help="print the class names saved with the model, then exit")
     args = ap.parse_args()
+    if args.top_k < 1:
+        ap.error("--top-k must be at least 1")
+    if not 0.0 <= args.min_confidence <= 1.0:
+        ap.error("--min-confidence must be between 0 and 1")
 
     if args.species_config:
         try:
