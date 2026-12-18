@@ -88,6 +88,7 @@ Result: OK to train.
 | `--top-k N` | show the N most likely classes |
 | `--min-confidence P` | below P, answer `unknown` (e.g. `0.70`) |
 | `--json` | machine-readable output |
+| `--list-classes` | print the class names saved with the model (from its `.classes.json`), then exit |
 | `--explain` | save a Grad-CAM overlay |
 | `--source 0` | live webcam (needs `opencv-python`; **written but untested**) |
 | `--demo` | train on stand-in images, then predict one |

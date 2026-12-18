@@ -16,6 +16,22 @@ def test_classes_are_alphabetical(folder):
     assert du.discover_classes(folder) == ["chimpanzee", "gorilla", "orangutan"]
 
 
+def test_count_images_per_class(tmp_path):
+    (tmp_path / "cat").mkdir()
+    (tmp_path / "dog").mkdir()
+    for n in ("a.jpg", "b.PNG", "c.webp", "notes.txt", ".hidden.jpg"):
+        (tmp_path / "cat" / n).write_bytes(b"x")
+    (tmp_path / "cat" / "sub.jpg").mkdir()  # a folder named like an image is not counted
+    (tmp_path / "dog" / "only.bmp").write_bytes(b"x")
+    (tmp_path / "loose.jpg").write_bytes(b"x")  # outside any class folder: ignored
+    assert du.count_images_per_class(tmp_path) == {"cat": 3, "dog": 1}
+
+
+def test_count_images_per_class_empty_class(tmp_path):
+    (tmp_path / "empty").mkdir()
+    assert du.count_images_per_class(tmp_path) == {"empty": 0}
+
+
 def test_scan_skips_bad_files_by_content(folder):
     (folder / "gorilla" / "fake.jpg").write_text("not an image")
     (folder / "gorilla" / "notes.txt").write_text("hi")

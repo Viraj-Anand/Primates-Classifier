@@ -5,6 +5,7 @@
     python predict.py photo.jpg --explain      # saves a Grad-CAM heat-map next to the photo
     python predict.py --source 0               # webcam, press q to quit
     python predict.py --demo                   # train a demo model, predict on a generated image
+    python predict.py --list-classes           # print the class names the model knows, then exit
 """
 import argparse
 import json
@@ -27,6 +28,15 @@ def load_model(path):
     meta = json.loads(side.read_text())
     import tensorflow as tf
     return tf.keras.models.load_model(path), meta["classes"], tuple(meta["img_size"])
+
+
+def list_classes(path):
+    """Print the class names saved next to the model, one per line. No TensorFlow needed."""
+    side = Path(path).with_suffix(".classes.json")
+    if not side.exists():
+        raise SystemExit(f"{side} not found: train.py writes the model and its .classes.json together.")
+    for name in json.loads(side.read_text())["classes"]:
+        print(name)
 
 
 def describe(probs, classes, top_k, min_conf):
@@ -122,8 +132,14 @@ def main():
     ap.add_argument("--explain", action="store_true", help="save a Grad-CAM heat-map")
     ap.add_argument("--source", type=camera_index, help="webcam index, e.g. 0")
     ap.add_argument("--demo", action="store_true", help="train a 1-epoch demo model, predict on a generated image")
+    ap.add_argument("--list-classes", action="store_true",
+                    help="print the class names saved with the model, then exit")
     args = ap.parse_args()
 
+    if args.list_classes:
+        if args.photo or args.source is not None or args.demo:
+            ap.error("--list-classes takes no photo, --source or --demo")
+        return list_classes(args.model)
     if args.source is not None and args.photo:
         ap.error("give a photo or --source, not both")
     if not args.photo and args.source is None and not args.demo:

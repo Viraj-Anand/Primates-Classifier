@@ -166,6 +166,27 @@ def test_photo_and_source_together_is_an_error(tmp_path, monkeypatch):
         run_main(monkeypatch, str(tmp_path / "p.jpg"), "--source", "0")
 
 
+def test_list_classes_prints_names_from_sidecar_and_exits(tmp_path, monkeypatch, capsys):
+    model = tmp_path / "m.keras"
+    model.write_bytes(b"")
+    (tmp_path / "m.classes.json").write_text(json.dumps({"classes": ["chimpanzee", "gorilla", "orangutan"],
+                                                         "img_size": [256, 256]}))
+
+    def boom(p):
+        raise AssertionError("TensorFlow model loaded for --list-classes")
+    monkeypatch.setattr(predict, "load_model", boom)
+    monkeypatch.setattr(sys, "argv", ["predict.py", "--model", str(model), "--list-classes"])
+    predict.main()  # returns normally: exit status 0
+    assert capsys.readouterr().out == "chimpanzee\ngorilla\norangutan\n"
+
+
+def test_list_classes_without_sidecar_fails_clearly(tmp_path, monkeypatch):
+    model = tmp_path / "m.keras"
+    monkeypatch.setattr(sys, "argv", ["predict.py", "--model", str(model), "--list-classes"])
+    with pytest.raises(SystemExit, match=r"m\.classes\.json not found"):
+        predict.main()
+
+
 def test_argument_errors_come_before_model_load(tmp_path, monkeypatch, capsys):
     def boom(p):
         raise AssertionError("model loaded before arguments were checked")

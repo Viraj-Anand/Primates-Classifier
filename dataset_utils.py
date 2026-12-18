@@ -24,6 +24,20 @@ def discover_classes(data_dir):
     return sorted(p.name for p in root.iterdir() if p.is_dir() and not p.name.startswith("."))
 
 
+def count_images_per_class(data_dir):
+    """Return {class_name: number of files directly inside that class folder with an image extension}.
+    Extension only, no decoding: cheap, so it is for quick summaries, not for validation (use scan)."""
+    root = Path(data_dir)
+    return {
+        name: sum(
+            1
+            for p in (root / name).iterdir()
+            if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in EXTENSIONS
+        )
+        for name in discover_classes(root)
+    }
+
+
 def is_image(path):
     """True if the file really decodes as an image (checked by content, not by name)."""
     try:
