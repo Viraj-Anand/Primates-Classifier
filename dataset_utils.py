@@ -147,6 +147,11 @@ def check_data(data_dir):
     print_groups(near)
     if near:
         print("  train.py keeps each group inside one split, so burst photos cannot leak between sets.")
+    _, _, test = split(photos, 42, near)  # same seed as train.py's default, so this matches a real run
+    for i, c in enumerate(classes):
+        if counts[c] >= MIN_PER_CLASS and not any(l == i for _, l in test):
+            print(f"  ERROR: {c} has no test photos (its photos are near-duplicates, so they all stay in train)")
+            ok = False
     print("Result: " + ("OK to train." if ok else "NOT ready, fix the errors above."))
     return ok
 
@@ -158,33 +163,41 @@ def split(photos, seed, groups=()):
     every class keeps at least one group in train."""
     rng = random.Random(seed)
     cluster = {p: i for i, g in enumerate(groups) for p in g}
-    train, val, test = [], [], []
+    sets = {"train": [], "val": [], "test": []}
+    where = {}  # group id -> set name; a group that spans two classes must follow its first placement
     for label in sorted({l for _, l in photos}):
         units = {}
         for p, l in photos:
             if l == label:
                 units.setdefault(cluster.get(p, p), []).append((p, l))
-        units = list(units.values())
-        rng.shuffle(units)
-        total = sum(len(u) for u in units)
+        total = sum(len(u) for u in units.values())
+        free = []
+        for key, u in units.items():
+            if key in where:
+                sets[where[key]] += u
+            else:
+                free.append((key, u))
+        rng.shuffle(free)
         n_test, n_val = max(1, int(total * 0.1)), max(1, int(total * 0.2))
         a, b, rest = [], [], []  # a: test units, b: validation units, rest: train units
         a_size = b_size = 0
-        for u in units:
+        for key, u in free:
             if a_size + len(u) <= n_test:
-                a.append(u)
+                a.append((key, u))
                 a_size += len(u)
             elif b_size + len(u) <= n_val:
-                b.append(u)
+                b.append((key, u))
                 b_size += len(u)
             else:
-                rest.append(u)
-        if not rest:  # tiny class: keep one group for training
+                rest.append((key, u))
+        forced_train = any(where.get(k) == "train" for k in units)
+        if not rest and not forced_train and (a or b):  # tiny class: keep one group for training
             rest.append((b or a).pop())
-        train += [p for u in rest for p in u]
-        val += [p for u in b for p in u]
-        test += [p for u in a for p in u]
-    return train, val, test
+        for name, group in (("test", a), ("val", b), ("train", rest)):
+            for key, u in group:
+                where[key] = name
+                sets[name] += u
+    return sets["train"], sets["val"], sets["test"]
 
 
 def load_array(path, size=IMG_SIZE, scale=True):

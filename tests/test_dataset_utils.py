@@ -75,6 +75,18 @@ def test_duplicates_stay_in_one_split(tmp_path):
         assert sum(any(p in {q for q, _ in s} for p in g) for s in sets) == 1
 
 
+def test_duplicate_across_two_classes_stays_in_one_split():
+    # The same picture filed under two class folders must not be in train for one class
+    # and in test for the other: that is a leak, so the pair has to share one set.
+    photos = [(f"a{i}.jpg", 0) for i in range(10)] + [(f"b{i}.jpg", 1) for i in range(10)]
+    groups = [["a0.jpg", "b0.jpg"]]
+    for seed in range(20):
+        sets = du.split(photos, seed, groups)
+        holding = [k for k, s in enumerate(sets) if {"a0.jpg", "b0.jpg"} & {p for p, _ in s}]
+        assert len(holding) == 1
+        assert sorted(sum(sets, [])) == sorted(photos)
+
+
 def test_split_big_burst_never_empties_train():
     # 10 photos of one class: 8 are one burst, 2 are singles. The burst is bigger than
     # the 10% test quota, so it must not be moved into test (or val) just because it is first.
@@ -109,6 +121,20 @@ def test_check_data_flags_too_few(tmp_path, capsys):
         Image.new("RGB", (8, 8)).save(tmp_path / c / "1.png")
     assert du.check_data(tmp_path) is False
     assert "NOT ready" in capsys.readouterr().out
+
+
+def test_check_data_flags_class_with_no_test_photos(tmp_path, capsys):
+    # Class "a" is six copies of one photo: they all stay in train, so the test set has no "a".
+    # check_data must say so instead of reporting OK.
+    for c in ("a", "b"):
+        (tmp_path / c).mkdir()
+    base = du.synthetic_image((100, 100, 100), 64, np.random.default_rng(0))
+    rng = np.random.default_rng(1)
+    for i in range(6):
+        base.save(tmp_path / "a" / f"{i}.png")
+        du.synthetic_image((10 * i, 30, 200 - i * 10), 64, rng).save(tmp_path / "b" / f"{i}.png")
+    assert du.check_data(tmp_path) is False
+    assert "a has no test photos" in capsys.readouterr().out
 
 
 def test_load_array_range_and_shape(folder):
