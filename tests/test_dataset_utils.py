@@ -87,6 +87,16 @@ def test_duplicate_across_two_classes_stays_in_one_split():
         assert sorted(sum(sets, [])) == sorted(photos)
 
 
+def test_shared_duplicate_group_leaves_no_class_without_train():
+    # Class "b" has one photo, and it is a duplicate of a0 in class "a". Whichever class is
+    # placed first, b0 must still reach train: the group moves to train as a whole.
+    photos = [("a0.jpg", 0), ("a1.jpg", 0), ("b0.jpg", 1)]
+    for seed in range(20):
+        tr, va, te = du.split(photos, seed, groups=[["a0.jpg", "b0.jpg"]])
+        assert {l for _, l in tr} == {0, 1}
+        assert sorted(tr + va + te) == sorted(photos)
+
+
 def test_split_big_burst_never_empties_train():
     # 10 photos of one class: 8 are one burst, 2 are singles. The burst is bigger than
     # the 10% test quota, so it must not be moved into test (or val) just because it is first.

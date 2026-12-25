@@ -197,6 +197,21 @@ def split(photos, seed, groups=()):
             for key, u in group:
                 where[key] = name
                 sets[name] += u
+    # A class must keep at least one training photo. If a duplicate group shared with another
+    # class took its last photos into test or validation, move that whole group into train.
+    for label in sorted({l for _, l in photos}):
+        if any(l == label for _, l in sets["train"]):
+            continue
+        for name in ("test", "val"):
+            hit = next(((p, l) for p, l in sets[name] if l == label), None)
+            if hit is None:
+                continue
+            key = cluster.get(hit[0], hit[0])
+            moved = [(p, l) for p, l in sets[name] if cluster.get(p, p) == key]
+            sets[name] = [(p, l) for p, l in sets[name] if cluster.get(p, p) != key]
+            sets["train"] += moved
+            where[key] = "train"
+            break
     return sets["train"], sets["val"], sets["test"]
 
 
