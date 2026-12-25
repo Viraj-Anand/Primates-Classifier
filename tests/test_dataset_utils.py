@@ -75,6 +75,20 @@ def test_duplicates_stay_in_one_split(tmp_path):
         assert sum(any(p in {q for q, _ in s} for p in g) for s in sets) == 1
 
 
+def test_split_big_burst_never_empties_train():
+    # 10 photos of one class: 8 are one burst, 2 are singles. The burst is bigger than
+    # the 10% test quota, so it must not be moved into test (or val) just because it is first.
+    photos = [(f"burst{i}.jpg", 0) for i in range(8)] + [("single1.jpg", 0), ("single2.jpg", 0)]
+    burst = [p for p, _ in photos[:8]]
+    for seed in range(20):
+        tr, va, te = du.split(photos, seed, groups=[burst])
+        assert sum(1 for _, l in tr if l == 0) >= 1
+        assert sorted(tr + va + te) == sorted(photos)
+        for part in (tr, va, te):
+            names = {p for p, _ in part}
+            assert names.issuperset(burst) or not names & set(burst)
+
+
 def test_duplicate_clusters_chains_and_keeps_order(monkeypatch):
     h = {k: np.zeros(64, bool) for k in "abcdef"}
     h["b"][:4] = True          # 4 bits from a

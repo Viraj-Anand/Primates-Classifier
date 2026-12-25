@@ -1,6 +1,23 @@
 # Progress report
 
-## Latest pass: sandbox collection error (2026-11-23)
+## Current state (2026-12-26)
+
+Test files that exist: `tests/test_dataset_utils.py` (15 tests), `tests/test_model_and_predict.py` (3), `tests/test_build_dataset_and_predict_cli.py` (19), `tests/test_repo_hygiene.py` (1). Total 38 (`pytest --co -q`).
+
+| # | Problem | Fix |
+|---|---------|-----|
+| 1 | `split()` put any cluster into test, then validation, with no size check. One oversized near-duplicate burst could fill test and leave a class with no training photos | `dataset_utils.split` only places a group in test or validation if it fits that quota. If a class would have no training group, one group goes back to train. Regression test `test_split_big_burst_never_empties_train` (8-photo burst out of 10) fails on the old code and passes now |
+| 2 | `tests/test_repo_hygiene.py` only checked strings in `.gitignore` and `pytest.ini` | Removed both string checks. Added `test_pytest_temp_folders_are_git_ignored`, which runs `git check-ignore` in a temporary repo on `pytest-of-*/` and `.pytest_tmp/`. Skipped if git is not installed. The `--basetemp` string check was deleted, not replaced with a behaviour check |
+| 3 | CI log hid skipped tests | `.github/workflows/tests.yml` runs `pytest -q -rs --strict-markers`, so each skip prints its reason |
+| 4 | This file and `TESTING.md` named files that do not exist and had stale counts | Rewritten to match the tree (see above) |
+
+Results:
+- `C:\pv\Scripts\python.exe -m pytest -q -rs --strict-markers` (Python 3.11.9, NumPy 2.4.6, TensorFlow 2.21.0): **38 passed**, no skips.
+- System Python (no working TensorFlow import: `No module named 'tensorflow.python'`): **35 passed, 1 skipped**. The skip is `tests/test_model_and_predict.py`, reason shown by `-rs`.
+
+Older sections below mention `tests/test_train_utils.py`, `sandbox/pytest_sandbox.ini` and `img_classification.ipynb`. None of these exist in the repo now. They are kept as history.
+
+## Previous pass: sandbox collection error (2026-11-23)
 
 Problem reported: `pytest` (interpreter without numpy/TensorFlow, config `sandbox/pytest_sandbox.ini`) stopped at collection with `ModuleNotFoundError: No module named 'numpy'` in `tests/test_train_utils.py`, which imported numpy and TensorFlow at module level. Nothing ran.
 
@@ -66,6 +83,6 @@ Review findings and what was done:
 
 ## Not done yet
 
-- The notebook `img_classification.ipynb` was not edited. It still has hard-coded paths in its last cells, as the README says.
+- The notebook `notebooks/01_first_experiment.ipynb` was not edited. (Earlier notes called it `img_classification.ipynb`, which does not exist.)
 - No real photos were available, so accuracy on real data is still unknown.
 - Changes are not committed.

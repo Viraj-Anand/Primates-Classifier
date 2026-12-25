@@ -152,7 +152,9 @@ def check_data(data_dir):
 
 def split(photos, seed, groups=()):
     """About 70% train / 20% validation / 10% test, made once inside each class.
-    Photos in the same duplicate group always land in the same set."""
+    Photos in the same duplicate group always land in the same set. A group only goes to
+    test or validation if it fits that quota, so one large burst cannot fill a set, and
+    every class keeps at least one group in train."""
     rng = random.Random(seed)
     cluster = {p: i for i, g in enumerate(groups) for p in g}
     train, val, test = [], [], []
@@ -165,16 +167,22 @@ def split(photos, seed, groups=()):
         rng.shuffle(units)
         total = sum(len(u) for u in units)
         n_test, n_val = max(1, int(total * 0.1)), max(1, int(total * 0.2))
-        a, b = [], []
+        a, b, rest = [], [], []  # a: test units, b: validation units, rest: train units
+        a_size = b_size = 0
         for u in units:
-            if len(a) < n_test:
-                a += u
-            elif len(b) < n_val:
-                b += u
+            if a_size + len(u) <= n_test:
+                a.append(u)
+                a_size += len(u)
+            elif b_size + len(u) <= n_val:
+                b.append(u)
+                b_size += len(u)
             else:
-                train += u
-        test += a
-        val += b
+                rest.append(u)
+        if not rest:  # tiny class: keep one group for training
+            rest.append((b or a).pop())
+        train += [p for u in rest for p in u]
+        val += [p for u in b for p in u]
+        test += [p for u in a for p in u]
     return train, val, test
 
 

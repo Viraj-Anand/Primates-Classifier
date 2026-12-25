@@ -138,3 +138,5 @@ data/
 *.tflite
 *.classes.json
 reports/
+pytest-of-*/
+.pytest_tmp/
