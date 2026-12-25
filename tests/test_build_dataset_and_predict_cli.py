@@ -152,6 +152,12 @@ def test_bad_camera_source_rejected(monkeypatch, value):
         run_main(monkeypatch, "--source", value)
 
 
+def test_camera_index_rejects_superscript_digit():
+    import argparse
+    with pytest.raises(argparse.ArgumentTypeError):
+        predict.camera_index("²")
+
+
 def test_epochs_must_be_positive():
     import argparse
     import train

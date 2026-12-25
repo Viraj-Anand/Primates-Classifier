@@ -106,7 +106,7 @@ def positive_int(text):
 
 
 def camera_index(text):
-    if not text.isdigit():
+    if not text.isdecimal():  # isdigit() also accepts "²", which int() rejects
         raise argparse.ArgumentTypeError(f"must be a camera number like 0, got {text}")
     return int(text)
 
