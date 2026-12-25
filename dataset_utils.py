@@ -39,10 +39,11 @@ def count_images_per_class(data_dir):
 
 
 def is_image(path):
-    """True if the file really decodes as an image (checked by content, not by name)."""
+    """True if the file really decodes as an image (checked by content, not by name).
+    Decodes the whole image: verify() alone accepts a truncated JPEG, which then fails in load_array."""
     try:
         with Image.open(path) as im:
-            im.verify()
+            im.load()
         return True
     except Exception:
         return False

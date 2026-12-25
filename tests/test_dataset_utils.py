@@ -147,3 +147,17 @@ def test_scan_ignores_os_litter_and_reports_subfolders(folder):
     _, photos, skipped = du.scan(folder)
     assert len(photos) == 30
     assert len(skipped) == 1 and "sub-folder" in skipped[0][1]
+
+
+def test_scan_skips_truncated_jpeg_that_would_crash_loading(folder):
+    # Image.verify() does not decode JPEG data, so a cut-off file used to pass the check
+    # and then fail later in load_array, in the middle of training.
+    good = sorted((folder / "gorilla").iterdir())[0]
+    data = good.read_bytes()
+    cut = folder / "gorilla" / "cut_off.jpg"
+    cut.write_bytes(data[: len(data) // 2])
+    _, photos, skipped = du.scan(folder)
+    assert str(cut) not in {p for p, _ in photos}
+    assert (str(cut), "unreadable or corrupt image") in skipped
+    for p, _ in photos:
+        du.load_array(p)  # every photo that scan keeps must load
