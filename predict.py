@@ -20,22 +20,33 @@ import numpy as np
 import dataset_utils as du
 
 
-def load_model(path):
+def read_sidecar(path):
+    """Return (meta) from the .classes.json next to the model. Fails with one clear line if it is
+    missing, not valid JSON, or lacks the keys train.py writes."""
     side = Path(path).with_suffix(".classes.json")
-    for f in (Path(path), side):  # check before the slow TensorFlow import
+    if not side.exists():
+        raise SystemExit(f"{side} not found: train.py writes the model and its .classes.json together.")
+    try:
+        meta = json.loads(side.read_text(encoding="utf-8"))
+        if not isinstance(meta["classes"], list) or not meta["classes"] or len(tuple(meta["img_size"])) != 2:
+            raise ValueError("classes must be a non-empty list and img_size must be [height, width]")
+    except (ValueError, KeyError, TypeError) as e:  # bad JSON, missing key, or not a JSON object
+        raise SystemExit(f"{side} is damaged ({type(e).__name__}: {e}): restore the file train.py wrote with this model.")
+    return meta
+
+
+def load_model(path):
+    for f in (Path(path), Path(path).with_suffix(".classes.json")):  # check before the slow TensorFlow import
         if not f.exists():
             raise SystemExit(f"{f} not found: train.py writes the model and its .classes.json together.")
-    meta = json.loads(side.read_text())
+    meta = read_sidecar(path)
     import tensorflow as tf
     return tf.keras.models.load_model(path), meta["classes"], tuple(meta["img_size"])
 
 
 def list_classes(path):
     """Print the class names saved next to the model, one per line. No TensorFlow needed."""
-    side = Path(path).with_suffix(".classes.json")
-    if not side.exists():
-        raise SystemExit(f"{side} not found: train.py writes the model and its .classes.json together.")
-    for name in json.loads(side.read_text())["classes"]:
+    for name in read_sidecar(path)["classes"]:
         print(name)
 
 

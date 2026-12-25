@@ -193,6 +193,29 @@ def test_list_classes_without_sidecar_fails_clearly(tmp_path, monkeypatch):
         predict.main()
 
 
+@pytest.mark.parametrize("text", ['{"classes": ["a", "b"', '{"img_size": [8, 8]}', '["a", "b"]',
+                                  '{"classes": "a", "img_size": [8, 8]}', '{"classes": ["a"], "img_size": 8}'])
+def test_damaged_sidecar_fails_with_one_clear_line(tmp_path, monkeypatch, text):
+    # a truncated, hand-edited or wrong-shaped .classes.json must not give a raw traceback
+    model = tmp_path / "m.keras"
+    model.write_bytes(b"")
+    (tmp_path / "m.classes.json").write_text(text, encoding="utf-8")
+    with pytest.raises(SystemExit, match=r"m\.classes\.json is damaged"):
+        predict.load_model(str(model))  # fails before the TensorFlow import
+    monkeypatch.setattr(sys, "argv", ["predict.py", "--model", str(model), "--list-classes"])
+    with pytest.raises(SystemExit, match=r"m\.classes\.json is damaged"):
+        predict.main()
+
+
+def test_sidecar_with_no_classes_is_damaged(tmp_path):
+    # {"classes": []} used to pass the check, then predict crashed with IndexError on classes[best]
+    model = tmp_path / "m.keras"
+    model.write_bytes(b"")
+    (tmp_path / "m.classes.json").write_text(json.dumps({"classes": [], "img_size": [8, 8]}), encoding="utf-8")
+    with pytest.raises(SystemExit, match=r"m\.classes\.json is damaged"):
+        predict.load_model(str(model))
+
+
 def test_argument_errors_come_before_model_load(tmp_path, monkeypatch, capsys):
     def boom(p):
         raise AssertionError("model loaded before arguments were checked")
