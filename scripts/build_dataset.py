@@ -1,6 +1,7 @@
-"""Download openly licensed primate photos from iNaturalist into data/<class>/.
+"""Download openly licensed animal photos from iNaturalist into data/<class>/.
 
-    python scripts/build_dataset.py --per-class 100
+    python scripts/build_dataset.py --per-class 100                      # chimpanzee, gorilla, orangutan
+    python scripts/build_dataset.py --species-config species.json        # any species list
 
 Only research-grade observations with a Creative Commons licence are used, and
 only the FIRST photo of each observation, so no two photos share an observation
@@ -12,17 +13,21 @@ import csv
 import json
 import time
 import urllib.parse
+import sys
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import species_config as sc  # noqa: E402
+
 API = "https://api.inaturalist.org/v1/observations"
-TAXA = {"chimpanzee": "Pan troglodytes", "gorilla": "Gorilla", "orangutan": "Pongo"}
+TAXA = sc.DEFAULT_TAXA
 LICENSES = "cc0,cc-by,cc-by-sa,cc-by-nc,cc-by-nc-sa"  # no -nd: we resize photos
 ALLOWED = set(LICENSES.split(","))
 
 
 def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "primates-classifier-dataset-builder"})
+    req = urllib.request.Request(url, headers={"User-Agent": "animal-classifier-dataset-builder"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read()
 
@@ -31,8 +36,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="data")
     ap.add_argument("--per-class", type=int, default=100)
+    ap.add_argument("--species-config", metavar="FILE", help="species.json listing the classes to download")
     args = ap.parse_args()
 
+    if args.species_config:
+        try:
+            species = sc.load_species_config(args.species_config)
+        except ValueError as e:
+            ap.error(str(e))
+    else:
+        species = sc.default_species()
     if args.per_class < 1:
         ap.error("--per-class must be at least 1")
 
@@ -45,12 +58,15 @@ def main():
                 if len(row) >= 2:
                     rows.setdefault((row[0], row[1]), row)
     try:
-        for cls, taxon in TAXA.items():
+        for sp in species:
+            cls = sp["name"]
             (out / cls).mkdir(parents=True, exist_ok=True)
             got, page = 0, 1
             while got < args.per_class:
+                taxon = ({"taxon_id": sp["taxon_id"]} if sp["taxon_id"]
+                         else {"taxon_name": sp["taxon_name"] or cls})
                 q = urllib.parse.urlencode({
-                    "taxon_name": taxon, "quality_grade": "research", "photo_license": LICENSES,
+                    **taxon, "quality_grade": "research", "photo_license": LICENSES,
                     "photos": "true", "per_page": 50, "page": page, "order_by": "id"})
                 results = json.loads(get(f"{API}?{q}"))["results"]
                 if not results:

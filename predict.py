@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 import dataset_utils as du
+import species_config as sc
 from model_checks import check_class_count
 
 
@@ -143,15 +144,25 @@ def main():
     ap.add_argument("--model", default="primate_model.keras")
     ap.add_argument("--top-k", type=positive_int, default=3)
     ap.add_argument("--min-confidence", type=probability, default=0.0,
-                    help="below this the answer is 'unknown' (try 0.70 for photos that may not be a primate)")
+                    help="below this the answer is 'unknown' (try 0.70 for photos that may not be one of the trained classes)")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--explain", action="store_true", help="save a Grad-CAM heat-map")
     ap.add_argument("--source", type=camera_index, help="webcam index, e.g. 0")
     ap.add_argument("--demo", action="store_true", help="train a 1-epoch demo model, predict on a generated image")
+    ap.add_argument("--species-config", metavar="FILE",
+                    help="species.json: check that the model was trained on exactly these classes")
     ap.add_argument("--list-classes", action="store_true",
                     help="print the class names saved with the model, then exit")
     args = ap.parse_args()
 
+    if args.species_config:
+        try:
+            expected = sc.class_names(args.species_config)
+        except ValueError as e:
+            ap.error(str(e))
+        known = sorted(read_sidecar(args.model)["classes"])
+        if known != expected:
+            raise SystemExit(f"{args.model} knows {known} but {args.species_config} lists {expected}")
     if args.list_classes:
         if args.photo or args.source is not None or args.demo:
             ap.error("--list-classes takes no photo, --source or --demo")

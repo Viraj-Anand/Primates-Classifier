@@ -1,4 +1,4 @@
-"""Train the primate classifier with a fixed train / validation / test split.
+"""Train the animal classifier (primates by default) with a fixed train / validation / test split.
 
     python train.py --demo                  # 1 epoch on generated stand-in images (not real primates)
     python train.py --data data --check-data
@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 import dataset_utils as du
+import species_config as sc
 
 BATCH = 30
 
@@ -100,6 +101,8 @@ def save_report(folder, metrics, matrix, classes):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", default="data", help="folder with one sub-folder per class")
+    ap.add_argument("--species-config", metavar="FILE",
+                    help="species.json: train only on these class folders (default: every folder in --data)")
     ap.add_argument("--epochs", type=positive_int, default=20)
     ap.add_argument("--seed", type=int, default=42, help="drives the split and the training")
     ap.add_argument("--model-out", default="primate_model.keras")
@@ -110,21 +113,28 @@ def main():
     ap.add_argument("--demo", action="store_true", help="train 1 epoch on generated stand-in images")
     args = ap.parse_args()
 
+    only = None
+    if args.species_config:
+        try:
+            only = sc.class_names(args.species_config)
+        except ValueError as e:
+            ap.error(str(e))
     if args.demo:
+        only = None
         args.data = tempfile.mkdtemp(prefix="primates_demo_")
         du.make_demo_dataset(args.data, per_class=100)
         args.epochs = 1
         print(f"DEMO: synthetic coloured-noise images in {args.data}. These are NOT primates;")
         print("      the numbers below only show that the code runs.\n")
     if args.check_data:
-        sys.exit(0 if du.check_data(args.data) else 1)
+        sys.exit(0 if du.check_data(args.data, only) else 1)
 
     import tensorflow as tf
     tf.keras.utils.set_random_seed(args.seed)
     print(f"seed={args.seed} python={sys.version.split()[0]} tensorflow={tf.__version__} "
           f"keras={tf.keras.__version__} numpy={np.__version__} commit={git_commit()}")
 
-    classes, photos, skipped = du.scan(args.data)
+    classes, photos, skipped = du.scan(args.data, only)
     for path, why in skipped:
         print(f"skipped {path}: {why}")
     counts = [sum(1 for _, l in photos if l == i) for i in range(len(classes))]

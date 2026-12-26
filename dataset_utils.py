@@ -16,11 +16,18 @@ IGNORED_FILES = {"thumbs.db", "desktop.ini"}  # OS litter, not worth a warning
 DEMO_CLASSES = {"chimpanzee": (70, 50, 40), "gorilla": (60, 60, 65), "orangutan": (200, 110, 40)}
 
 
-def discover_classes(data_dir):
-    """Every sub-folder of data_dir is a class; the folder name is the class name."""
+def discover_classes(data_dir, only=None):
+    """Every sub-folder of data_dir is a class; the folder name is the class name.
+    only: optional list of class names (e.g. from a species config); then exactly those
+    folders are used, and a missing one is an error."""
     root = Path(data_dir)
     if not root.is_dir():
         raise SystemExit(f"Data folder not found: {root}")
+    if only is not None:
+        missing = [n for n in only if not (root / n).is_dir()]
+        if missing:
+            raise SystemExit(f"Species config lists classes with no folder in {root}: {', '.join(missing)}")
+        return sorted(only)
     return sorted(p.name for p in root.iterdir() if p.is_dir() and not p.name.startswith("."))
 
 
@@ -49,9 +56,9 @@ def is_image(path):
         return False
 
 
-def scan(data_dir):
+def scan(data_dir, only=None):
     """Return (classes, photos, skipped). photos is [(path, label)], skipped is [(path, reason)]."""
-    classes = discover_classes(data_dir)
+    classes = discover_classes(data_dir, only)
     photos, skipped = [], []
     for label, name in enumerate(classes):
         for p in sorted((Path(data_dir) / name).iterdir()):
@@ -112,9 +119,9 @@ def print_groups(groups, limit=10):
         print(f"  ... and {len(groups) - limit} more")
 
 
-def check_data(data_dir):
+def check_data(data_dir, only=None):
     """Print a preflight report. Returns True if training is possible."""
-    classes, photos, skipped = scan(data_dir)
+    classes, photos, skipped = scan(data_dir, only)
     print(f"Data folder: {data_dir}")
     if len(classes) < 2:
         print(f"  ERROR: need at least 2 class folders, found {len(classes)}: {classes}")

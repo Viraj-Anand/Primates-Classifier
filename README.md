@@ -75,6 +75,7 @@ Result: OK to train.
 | `--seed N` | drives split and training (default 42); the run header prints seed, versions and git commit |
 | `--model-out FILE` | default `primate_model.keras`; also writes `<model>.classes.json` |
 | `--arch` | `flatten` (original), `gap` (15,039 params), `transfer` (frozen MobileNetV2) |
+| `--species-config FILE` | train only on the classes listed in a species config (see below) |
 | `--check-data` | validate the folder and exit |
 | `--save-report DIR` | write `metrics.json`, `confusion_matrix.png`, `train_log.csv` |
 | `--export-tflite` | also write `<model>.tflite` |
@@ -88,6 +89,7 @@ Result: OK to train.
 | `--top-k N` | show the N most likely classes |
 | `--min-confidence P` | below P, answer `unknown` (e.g. `0.70`) |
 | `--json` | machine-readable output |
+| `--species-config FILE` | fail unless the model's classes match the config |
 | `--list-classes` | print the class names saved with the model (from its `.classes.json`), then exit |
 | `--explain` | save a Grad-CAM overlay |
 | `--source 0` | live webcam (needs `opencv-python`; **written but untested**) |
@@ -100,6 +102,29 @@ Result: OK to train.
 - At least 3 photos per class (hard minimum); under 30 triggers a warning. Add a 4th folder and retrain: it is picked up automatically.
 
 **How much data do I need?** The original run used 291 photos (about 100 per class) and that is a floor, not a target. With ~100 per class a 10% test split is ~10 photos per class, so one wrong answer moves accuracy by several points. Aim for a few hundred per class, and treat any result on fewer as noisy.
+
+## Other animals: `species.json`
+
+The classifier is not limited to primates. A species config is a small JSON file (standard library only):
+
+```json
+{"species": [
+  {"name": "lion", "taxon_name": "Panthera leo", "taxon_id": 41964},
+  {"name": "zebra"}
+]}
+```
+
+- `name` (required) is the class and the `data/<name>` folder. A plain string is shorthand for `{"name": ...}`.
+- `taxon_id` (iNaturalist taxon id) and `taxon_name` are optional and only used by the downloader. `taxon_id` wins; with neither, `name` is searched.
+- [species.json](species.json) is a bundled example (elephant, giraffe, lion, zebra). Check its taxon ids before relying on them.
+
+```
+python scripts/build_dataset.py --species-config species.json --per-class 100
+python train.py --data data --species-config species.json
+python predict.py photo.jpg --species-config species.json
+```
+
+Without `--species-config` nothing changes: the downloader fetches chimpanzee, gorilla and orangutan, `train.py` uses every folder in `--data` (alphabetical), and `predict.py` reads the classes from the model's `.classes.json`. With it, `train.py` uses exactly the listed folders (an error if one is missing) and `predict.py` checks that the model was trained on exactly those classes.
 
 ## Results
 
@@ -153,6 +178,7 @@ Python 3.11, TensorFlow 2.21, numpy 2.4, Pillow 13, Windows 11, CPU only. `requi
 | Path | What |
 |---|---|
 | `train.py`, `predict.py` | training and prediction CLIs |
+| `species_config.py`, `species.json` | species config loader and bundled non-primate example |
 | `dataset_utils.py` | scanning, validation, splitting, demo data (no TensorFlow needed) |
 | `scripts/build_dataset.py` | iNaturalist downloader |
 | `tests/` | pytest suite |

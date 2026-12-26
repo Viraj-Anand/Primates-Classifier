@@ -1,0 +1,8 @@
+{
+  "species": [
+    {"name": "elephant", "taxon_name": "Elephantidae", "taxon_id": 43694},
+    {"name": "giraffe", "taxon_name": "Giraffa", "taxon_id": 42662},
+    {"name": "lion", "taxon_name": "Panthera leo", "taxon_id": 41964},
+    {"name": "zebra", "taxon_name": "Hippotigris"}
+  ]
+}
