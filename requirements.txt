@@ -1,4 +1,4 @@
-tensorflow>=2.16,<2.22
+tensorflow>=2.22.1,<2.23
 numpy<3
 pillow
 matplotlib
