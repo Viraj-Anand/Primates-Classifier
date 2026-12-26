@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 import dataset_utils as du
+from model_checks import check_class_count
 
 
 def read_sidecar(path):
@@ -28,8 +29,10 @@ def read_sidecar(path):
         raise SystemExit(f"{side} not found: train.py writes the model and its .classes.json together.")
     try:
         meta = json.loads(side.read_text(encoding="utf-8"))
-        if not isinstance(meta["classes"], list) or not meta["classes"] or len(tuple(meta["img_size"])) != 2:
-            raise ValueError("classes must be a non-empty list and img_size must be [height, width]")
+        size = meta["img_size"]
+        if (not isinstance(meta["classes"], list) or not meta["classes"]
+                or not (isinstance(size, list) and len(size) == 2 and all(type(v) is int and v > 0 for v in size))):
+            raise ValueError("classes must be a non-empty list and img_size must be [height, width] of whole numbers")
     except (ValueError, KeyError, TypeError) as e:  # bad JSON, missing key, or not a JSON object
         raise SystemExit(f"{side} is damaged ({type(e).__name__}: {e}): restore the file train.py wrote with this model.")
     return meta
@@ -41,7 +44,9 @@ def load_model(path):
             raise SystemExit(f"{f} not found: train.py writes the model and its .classes.json together.")
     meta = read_sidecar(path)
     import tensorflow as tf
-    return tf.keras.models.load_model(path), meta["classes"], tuple(meta["img_size"])
+    model = tf.keras.models.load_model(path)
+    check_class_count(model, meta["classes"])
+    return model, meta["classes"], tuple(meta["img_size"])
 
 
 def list_classes(path):

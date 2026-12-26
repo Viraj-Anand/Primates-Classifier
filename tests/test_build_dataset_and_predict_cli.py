@@ -216,6 +216,17 @@ def test_sidecar_with_no_classes_is_damaged(tmp_path):
         predict.load_model(str(model))
 
 
+@pytest.mark.parametrize("size", ['"88"', '[8]', '[8, "8"]', '[0, 8]', '[8.5, 8]', '[true, 8]'])
+def test_sidecar_with_bad_img_size_is_damaged(tmp_path, size):
+    # img_size "88" is a 2-character string, so the old len(tuple(...)) check accepted it,
+    # then load_array failed on resize with a TypeError instead of one clear line
+    model = tmp_path / "m.keras"
+    model.write_bytes(b"")
+    (tmp_path / "m.classes.json").write_text(f'{{"classes": ["a", "b"], "img_size": {size}}}', encoding="utf-8")
+    with pytest.raises(SystemExit, match=r"m\.classes\.json is damaged"):
+        predict.read_sidecar(str(model))
+
+
 def test_argument_errors_come_before_model_load(tmp_path, monkeypatch, capsys):
     def boom(p):
         raise AssertionError("model loaded before arguments were checked")
@@ -225,3 +236,5 @@ def test_argument_errors_come_before_model_load(tmp_path, monkeypatch, capsys):
         with pytest.raises(SystemExit) as e:
             predict.main()
         assert e.value.code == 2
+
+
