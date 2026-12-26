@@ -172,6 +172,12 @@ def test_photo_and_source_together_is_an_error(tmp_path, monkeypatch):
         run_main(monkeypatch, str(tmp_path / "p.jpg"), "--source", "0")
 
 
+def test_explain_with_webcam_is_an_error(monkeypatch, capsys):
+    with pytest.raises(SystemExit) as e:
+        run_main(monkeypatch, "--source", "0", "--explain")
+    assert e.value.code == 2 and "--explain needs a photo" in capsys.readouterr().err
+
+
 def test_list_classes_prints_names_from_sidecar_and_exits(tmp_path, monkeypatch, capsys):
     model = tmp_path / "m.keras"
     model.write_bytes(b"")

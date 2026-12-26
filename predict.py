@@ -158,6 +158,8 @@ def main():
         return list_classes(args.model)
     if args.source is not None and args.photo:
         ap.error("give a photo or --source, not both")
+    if args.explain and args.source is not None:
+        ap.error("--explain needs a photo; it does nothing with --source")
     if not args.photo and args.source is None and not args.demo:
         ap.error("give a photo, --source, or --demo")
     if args.demo:
