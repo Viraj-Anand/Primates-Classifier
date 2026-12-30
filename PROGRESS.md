@@ -17,6 +17,20 @@ Results:
 
 Older sections below mention `tests/test_train_utils.py`, `sandbox/pytest_sandbox.ini` and `img_classification.ipynb`. None of these exist in the repo now. They are kept as history.
 
+## Pass: git-ignore rules and hygiene test (2026-12-30)
+
+Problem: the hygiene test failed. `.pytest_tmp/` and `pytest-of-*/` were not ignored. Also, `PROGRESS.md` said `data/` and the saved model were ignored, but `.gitignore` did not cover them. `data/` holds downloaded photos and `LICENSES.csv`, which lists observer usernames.
+
+| # | Problem | Fix |
+|---|---------|-----|
+| 1 | `.pytest_tmp/` and `pytest-of-*/` were not git-ignored; the hygiene test failed | Added them to `.gitignore`, with `.mypy_cache/`. The four original lines are unchanged |
+| 2 | `data/`, `reports/` and model files were not ignored, though earlier notes said they were | Added `data/`, `reports/`, `*.keras`, `*.tflite`, `*.classes.json` |
+| 3 | The hygiene test checked only two paths | `test_generated_paths_are_git_ignored` builds generated and source paths in a temporary repo and asserts the ignored set is exactly the expected one |
+
+Results:
+- `python -m pytest -q -rs --strict-markers` (Python 3.11.9, no TensorFlow): **87 passed, 1 skipped**. The skip is `tests/test_model_and_predict.py` (`could not import 'tensorflow'`), as expected.
+- Test runs prune the tracked `.pytest_tmp/` fixtures, so `git status` shows them as deleted. These files are still tracked in git; see the note in the summary. Ignoring them does not untrack them.
+
 ## Previous pass: sandbox collection error (2026-11-23)
 
 Problem reported: `pytest` (interpreter without numpy/TensorFlow, config `sandbox/pytest_sandbox.ini`) stopped at collection with `ModuleNotFoundError: No module named 'numpy'` in `tests/test_train_utils.py`, which imported numpy and TensorFlow at module level. Nothing ran.

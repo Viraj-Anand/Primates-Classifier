@@ -30,7 +30,7 @@ Run `pytest --co -q` to see the current test count for each file.
 - `tests/test_predict_args.py`: bad `--top-k` and `--min-confidence` values exit with code 2 before the model loads.
 - `tests/test_model_checks.py`: the class-count check against the model's output size.
 - `tests/test_config.py`: species config loading and validation.
-- `tests/test_repo_hygiene.py`: pytest's temporary folders are git-ignored. Runs `git check-ignore` in a temporary repository. Skipped if git is not installed.
+- `tests/test_repo_hygiene.py`: generated paths are git-ignored. Copies the project `.gitignore` into a temporary repository, creates generated paths (pytest temp folders, `.mypy_cache/`, downloaded photos and `LICENSES.csv`, `reports/`, model files) and source files, then checks with `git check-ignore` that exactly the generated paths are ignored. Skipped if git is not installed.
 
 ## Limits
 
