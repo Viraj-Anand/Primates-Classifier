@@ -3,8 +3,10 @@ class discovery, validation, duplicate detection, image loading, demo data."""
 import hashlib
 import random
 from pathlib import Path
+from typing import Any, Sequence
 
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image, ImageOps
 
 IMG_SIZE = (256, 256)
@@ -16,7 +18,7 @@ IGNORED_FILES = {"thumbs.db", "desktop.ini"}  # OS litter, not worth a warning
 DEMO_CLASSES = {"chimpanzee": (70, 50, 40), "gorilla": (60, 60, 65), "orangutan": (200, 110, 40)}
 
 
-def discover_classes(data_dir, only=None):
+def discover_classes(data_dir: str | Path, only: Sequence[str] | None = None) -> list[str]:
     """Every sub-folder of data_dir is a class; the folder name is the class name.
     only: optional list of class names (e.g. from a species config); then exactly those
     folders are used, and a missing one is an error."""
@@ -31,7 +33,7 @@ def discover_classes(data_dir, only=None):
     return sorted(p.name for p in root.iterdir() if p.is_dir() and not p.name.startswith("."))
 
 
-def count_images_per_class(data_dir):
+def count_images_per_class(data_dir: str | Path) -> dict[str, int]:
     """Return {class_name: number of files directly inside that class folder with an image extension}.
     Extension only, no decoding: cheap, so it is for quick summaries, not for validation (use scan)."""
     root = Path(data_dir)
@@ -45,7 +47,7 @@ def count_images_per_class(data_dir):
     }
 
 
-def is_image(path):
+def is_image(path: str | Path) -> bool:
     """True if the file really decodes as an image (checked by content, not by name).
     Decodes the whole image: verify() alone accepts a truncated JPEG, which then fails in load_array."""
     try:
@@ -56,7 +58,8 @@ def is_image(path):
         return False
 
 
-def scan(data_dir, only=None):
+def scan(data_dir: str | Path, only: Sequence[str] | None = None
+         ) -> tuple[list[str], list[tuple[str, int]], list[tuple[str, str]]]:
     """Return (classes, photos, skipped). photos is [(path, label)], skipped is [(path, reason)]."""
     classes = discover_classes(data_dir, only)
     photos, skipped = [], []
@@ -79,18 +82,18 @@ def scan(data_dir, only=None):
     return classes, photos, skipped
 
 
-def file_hash(path):
+def file_hash(path: str | Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def average_hash(path, size=8):
+def average_hash(path: str | Path, size: int = 8) -> NDArray[np.bool_]:
     """64-bit perceptual hash: shrink to 8x8 grey, one bit per pixel above the mean."""
     with Image.open(path) as im:
         px = np.asarray(ImageOps.exif_transpose(im).convert("L").resize((size, size), Image.LANCZOS), dtype=float)
     return (px > px.mean()).flatten()
 
 
-def duplicate_clusters(paths, max_bits=NEAR_DUP_BITS):
+def duplicate_clusters(paths: Sequence[str], max_bits: int = NEAR_DUP_BITS) -> list[list[str]]:
     """Group photos that are byte-identical or look the same (hash distance <= max_bits).
     Returns clusters with more than one photo. O(n^2) comparisons, one numpy row op per photo."""
     hashes = np.array([average_hash(p) for p in paths])
@@ -112,14 +115,14 @@ def duplicate_clusters(paths, max_bits=NEAR_DUP_BITS):
     return [g for g in groups.values() if len(g) > 1]
 
 
-def print_groups(groups, limit=10):
+def print_groups(groups: Sequence[Sequence[str]], limit: int = 10) -> None:
     for g in groups[:limit]:
         print("  " + "  ==  ".join(Path(p).name for p in g))
     if len(groups) > limit:
         print(f"  ... and {len(groups) - limit} more")
 
 
-def check_data(data_dir, only=None):
+def check_data(data_dir: str | Path, only: Sequence[str] | None = None) -> bool:
     """Print a preflight report. Returns True if training is possible."""
     classes, photos, skipped = scan(data_dir, only)
     print(f"Data folder: {data_dir}")
@@ -163,7 +166,8 @@ def check_data(data_dir, only=None):
     return ok
 
 
-def split(photos, seed, groups=()):
+def split(photos: Sequence[tuple[str, int]], seed: int, groups: Sequence[Sequence[str]] = ()
+          ) -> tuple[list[tuple[str, int]], list[tuple[str, int]], list[tuple[str, int]]]:
     """About 70% train / 20% validation / 10% test, made once inside each class.
     Photos in the same duplicate group always land in the same set. A group only goes to
     test or validation if it fits that quota, so one large burst cannot fill a set, and
@@ -222,7 +226,7 @@ def split(photos, seed, groups=()):
     return sets["train"], sets["val"], sets["test"]
 
 
-def load_array(path, size=IMG_SIZE, scale=True):
+def load_array(path: str | Path, size: tuple[int, int] = IMG_SIZE, scale: bool = True) -> NDArray[Any]:
     """Photo -> array (H, W, 3): float32 0-1 if scale, else uint8. Handles EXIF rotation and webp."""
     with Image.open(path) as im:
         im = ImageOps.exif_transpose(im).convert("RGB").resize((size[1], size[0]), Image.BILINEAR)
@@ -230,14 +234,15 @@ def load_array(path, size=IMG_SIZE, scale=True):
     return a.astype(np.float32) / 255.0 if scale else a
 
 
-def synthetic_image(base_rgb, size=256, rng=None):
+def synthetic_image(base_rgb: Sequence[int], size: int = 256,
+                    rng: np.random.Generator | None = None) -> Image.Image:
     """Plain coloured noise. Not a primate: it only exercises the code."""
     rng = rng or np.random.default_rng()
     noise = rng.normal(0, 35, (size, size, 3))
     return Image.fromarray(np.clip(np.array(base_rgb) + noise, 0, 255).astype(np.uint8))
 
 
-def make_demo_dataset(root, per_class=100, size=256, seed=0):
+def make_demo_dataset(root: str | Path, per_class: int = 100, size: int = 256, seed: int = 0) -> Path:
     """Write per_class synthetic JPEGs for each demo class into root/<class>/."""
     rng = np.random.default_rng(seed)
     for name, rgb in DEMO_CLASSES.items():

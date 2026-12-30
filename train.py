@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import Any, Sequence
 
 import numpy as np
 
@@ -22,7 +23,7 @@ import species_config as sc
 BATCH = 30
 
 
-def positive_int(text):
+def positive_int(text: str) -> int:
     try:
         value = int(text)
     except ValueError:
@@ -32,7 +33,7 @@ def positive_int(text):
     return value
 
 
-def build_model(num_classes, arch="flatten", img_size=du.IMG_SIZE):
+def build_model(num_classes: int, arch: str = "flatten", img_size: tuple[int, int] = du.IMG_SIZE) -> Any:
     """arch='flatten' is the original network (about 9.2M parameters, 99.9% of them in the
     first Dense layer). arch='gap' swaps Flatten for GlobalAveragePooling2D (15,039 parameters).
     arch='transfer' = frozen ImageNet MobileNetV2 + a small trained head (needs a download)."""
@@ -60,7 +61,7 @@ def build_model(num_classes, arch="flatten", img_size=du.IMG_SIZE):
     ])
 
 
-def make_dataset(photos, training):
+def make_dataset(photos: Sequence[tuple[str, int]], training: bool) -> Any:
     import tensorflow as tf
     x = np.stack([du.load_array(p, scale=False) for p, _ in photos])
     y = np.array([l for _, l in photos])
@@ -70,7 +71,7 @@ def make_dataset(photos, training):
     return data.map(lambda a, b: (tf.cast(a, tf.float32) / 255.0, b)).batch(BATCH)
 
 
-def git_commit():
+def git_commit() -> str:
     try:
         return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], stderr=subprocess.DEVNULL,
                                        cwd=Path(__file__).parent, text=True).strip()
@@ -78,7 +79,8 @@ def git_commit():
         return "unknown"
 
 
-def save_report(folder, metrics, matrix, classes):
+def save_report(folder: str | Path, metrics: dict[str, Any], matrix: Sequence[Sequence[int]],
+                classes: Sequence[str]) -> None:
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "metrics.json").write_text(json.dumps(metrics, indent=2))
@@ -98,7 +100,7 @@ def save_report(folder, metrics, matrix, classes):
     plt.close(fig)
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", default="data", help="folder with one sub-folder per class")
     ap.add_argument("--species-config", metavar="FILE",

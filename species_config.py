@@ -9,16 +9,17 @@ name itself is searched on iNaturalist. A plain string entry is shorthand for {"
 """
 import json
 from pathlib import Path
+from typing import Any
 
 # The original behaviour: used whenever no --species-config is given.
 DEFAULT_TAXA = {"chimpanzee": "Pan troglodytes", "gorilla": "Gorilla", "orangutan": "Pongo"}
 
 
-def default_species():
+def default_species() -> list[dict[str, Any]]:
     return [{"name": n, "taxon_name": t, "taxon_id": None} for n, t in DEFAULT_TAXA.items()]
 
 
-def load_species_config(path):
+def load_species_config(path: str | Path) -> list[dict[str, Any]]:
     """Return [{"name", "taxon_name", "taxon_id"}, ...]. Raises ValueError with one clear line."""
     try:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -52,6 +53,6 @@ def load_species_config(path):
     return out
 
 
-def class_names(path):
+def class_names(path: str | Path) -> list[str]:
     """Sorted class names from a config (sorted = label order used by train.py)."""
     return sorted(s["name"] for s in load_species_config(path))

@@ -1,6 +1,10 @@
 import pytest
 
-import predict
+# predict imports dataset_utils, which needs NumPy and Pillow. Skip (not error) without them.
+pytest.importorskip("numpy")
+pytest.importorskip("PIL")
+
+import predict  # noqa: E402
 
 
 @pytest.mark.parametrize("flags", [["--top-k", "0"], ["--min-confidence", "1.5"], ["--min-confidence", "-0.1"]])

@@ -161,9 +161,27 @@ Conv2D(10) → AvgPool → Conv2D(20) → AvgPool → Flatten → Dense(120) →
 **Why is the demo accuracy 0.667?** One epoch on coloured noise: it learned two of three colours. Ignore it.
 **Does it run on GPU?** TensorFlow uses one if it is available; I only tested on CPU.
 
+## Contributing quickstart
+
+```
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+`requirements-dev.txt` adds pytest to `requirements.txt`. Without TensorFlow the model tests are skipped and the run still passes; see [TESTING.md](TESTING.md) for the full run and what a skip means.
+
+Machine-readable output for scripts: `--json` prints one object with exactly two keys, `prediction` and `top`:
+
+```
+python predict.py photo.jpg --json
+{"prediction": "gorilla", "top": [{"class": "gorilla", "probability": 0.91}, ...]}
+```
+
+Combine it with `--top-k 1` (shorter `top`) or `--min-confidence 0.8` (`prediction` becomes `"unknown"` below the threshold). `--explain` still keeps stdout valid JSON; its message goes to stderr.
+
 ## Testing
 
-See [TESTING.md](TESTING.md). 12 tests; CI runs them on Python 3.11 and 3.12.
+See [TESTING.md](TESTING.md) for the test files and what a skip means. CI runs the suite on Python 3.11 and 3.12.
 
 ## Tested with
 

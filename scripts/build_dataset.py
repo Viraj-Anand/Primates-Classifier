@@ -26,13 +26,13 @@ LICENSES = "cc0,cc-by,cc-by-sa,cc-by-nc,cc-by-nc-sa"  # no -nd: we resize photos
 ALLOWED = set(LICENSES.split(","))
 
 
-def get(url):
+def get(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "animal-classifier-dataset-builder"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read()
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="data")
     ap.add_argument("--per-class", type=int, default=100)

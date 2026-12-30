@@ -14,17 +14,19 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any, Sequence
 
 import numpy as np
+from numpy.typing import NDArray
 
 import dataset_utils as du
 import species_config as sc
 from model_checks import check_class_count
 
 
-def read_sidecar(path):
-    """Return (meta) from the .classes.json next to the model. Fails with one clear line if it is
-    missing, not valid JSON, or lacks the keys train.py writes."""
+def read_sidecar(path: str | Path) -> dict[str, Any]:
+    """Return the metadata dict from the .classes.json next to the model. Fails with one clear line
+    if it is missing, not valid JSON, or lacks the keys train.py writes."""
     side = Path(path).with_suffix(".classes.json")
     if not side.exists():
         raise SystemExit(f"{side} not found: train.py writes the model and its .classes.json together.")
@@ -39,7 +41,7 @@ def read_sidecar(path):
     return meta
 
 
-def load_model(path):
+def load_model(path: str | Path) -> tuple[Any, list[str], tuple[int, int]]:
     for f in (Path(path), Path(path).with_suffix(".classes.json")):  # check before the slow TensorFlow import
         if not f.exists():
             raise SystemExit(f"{f} not found: train.py writes the model and its .classes.json together.")
@@ -50,13 +52,13 @@ def load_model(path):
     return model, meta["classes"], tuple(meta["img_size"])
 
 
-def list_classes(path):
+def list_classes(path: str | Path) -> None:
     """Print the class names saved next to the model, one per line. No TensorFlow needed."""
     for name in read_sidecar(path)["classes"]:
         print(name)
 
 
-def describe(probs, classes, top_k, min_conf):
+def describe(probs: NDArray[Any], classes: Sequence[str], top_k: int, min_conf: float) -> dict[str, Any]:
     order = np.argsort(probs)[::-1]
     best = int(order[0])
     unknown = probs[best] < min_conf
@@ -66,7 +68,7 @@ def describe(probs, classes, top_k, min_conf):
     return {"prediction": "unknown" if unknown else classes[best], "label": label, "top": top}
 
 
-def grad_cam(model, arr):
+def grad_cam(model: Any, arr: NDArray[Any]) -> NDArray[Any]:
     """Heat-map (0-1) of where the last conv layer looked for the predicted class."""
     import tensorflow as tf
     with tf.GradientTape() as tape:
@@ -81,7 +83,7 @@ def grad_cam(model, arr):
     return cam / cam.max() if cam.max() > 0 else cam
 
 
-def save_overlay(arr, cam, out):
+def save_overlay(arr: NDArray[Any], cam: NDArray[Any], out: str | Path) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -93,7 +95,7 @@ def save_overlay(arr, cam, out):
     plt.close(fig)
 
 
-def webcam(model, classes, size, min_conf, index):
+def webcam(model: Any, classes: Sequence[str], size: tuple[int, int], min_conf: float, index: int) -> None:
     import cv2  # opencv-python, only needed for this mode
     cap = cv2.VideoCapture(index)
     if not cap.isOpened():
@@ -112,7 +114,7 @@ def webcam(model, classes, size, min_conf, index):
     cv2.destroyAllWindows()
 
 
-def positive_int(text):
+def positive_int(text: str) -> int:
     try:
         value = int(text)
     except ValueError:
@@ -122,13 +124,13 @@ def positive_int(text):
     return value
 
 
-def camera_index(text):
+def camera_index(text: str) -> int:
     if not text.isdecimal():  # isdigit() also accepts "²", which int() rejects
         raise argparse.ArgumentTypeError(f"must be a camera number like 0, got {text}")
     return int(text)
 
 
-def probability(text):
+def probability(text: str) -> float:
     try:
         value = float(text)
     except ValueError:
@@ -138,7 +140,7 @@ def probability(text):
     return value
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("photo", nargs="?")
     ap.add_argument("--model", default="primate_model.keras")
@@ -158,6 +160,8 @@ def main():
         ap.error("--top-k must be at least 1")
     if not 0.0 <= args.min_confidence <= 1.0:
         ap.error("--min-confidence must be between 0 and 1")
+    if args.json and (args.list_classes or args.source is not None):
+        ap.error("--json works only with a photo or --demo")
 
     if args.species_config:
         try:
@@ -180,11 +184,14 @@ def main():
     if args.demo:
         tmp = Path(tempfile.mkdtemp(prefix="primates_demo_"))
         args.model = str(tmp / "demo_model.keras")
+        # With --json, stdout must hold only the JSON object, so training output goes to stderr.
         subprocess.check_call([sys.executable, str(Path(__file__).parent / "train.py"),
-                               "--demo", "--model-out", args.model])
+                               "--demo", "--model-out", args.model],
+                              stdout=sys.stderr if args.json else None)
         args.photo = str(tmp / "stand_in.jpg")
         du.synthetic_image(du.DEMO_CLASSES["gorilla"], 256, np.random.default_rng(1)).save(args.photo)
-        print("\nDEMO: predicting on a generated image that is NOT a primate.")
+        print("\nDEMO: predicting on a generated image that is NOT a primate.",
+              file=sys.stderr if args.json else sys.stdout)
     model, classes, size = load_model(args.model)
     if args.source is not None:
         return webcam(model, classes, size, args.min_confidence, args.source)
