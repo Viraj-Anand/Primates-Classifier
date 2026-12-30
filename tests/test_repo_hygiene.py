@@ -44,3 +44,26 @@ def test_generated_paths_are_git_ignored(tmp_path):
     ignored = set(out.stdout.split())
     expected = {p.rstrip("/") for p in IGNORED}
     assert ignored == expected, f"not ignored: {sorted(expected - ignored)}; wrongly ignored: {sorted(ignored - expected)}"
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+def test_no_generated_file_is_tracked():
+    # An ignore rule does not untrack files already in the index. A tracked file that matches
+    # .gitignore means a generated file was committed, so every test run would change it.
+    # --is-inside-work-tree also succeeds when ROOT sits inside an unrelated parent repo, so
+    # compare the repository top level with ROOT instead.
+    probe = subprocess.run(
+        ["git", "-C", str(ROOT), "rev-parse", "--show-toplevel"],
+        capture_output=True, text=True, check=False,
+    )
+    if probe.returncode != 0 or Path(probe.stdout.strip()).resolve() != ROOT.resolve():
+        pytest.skip("project is not the root of a git checkout (for example, a zip download)")
+    out = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "-ci", "--exclude-standard"],
+        capture_output=True, text=True, check=True,
+    )
+    tracked = out.stdout.split()
+    assert not tracked, (
+        f"{len(tracked)} tracked file(s) match .gitignore, first: {tracked[:5]}. "
+        "Untrack them with: git rm -r --cached <folder>"
+    )

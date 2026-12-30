@@ -7,15 +7,23 @@ pytest -q -rs --strict-markers
 
 Run `pytest -q -rs --strict-markers` and read the summary line. A run with nothing skipped is the full suite; a run with `skipped` is not, so check the `-rs` reasons before relying on it.
 
-Without TensorFlow, `tests/test_model_and_predict.py` is skipped as one module at import time, and the `-rs` summary shows a line like `SKIPPED [1] tests/test_model_and_predict.py: could not import 'tensorflow'`. With NumPy and Pillow installed, that should be the only skip. The summary line from a run in this environment (Windows, Python 3.11.9, NumPy 2.4.6, Pillow 10.1.0, no TensorFlow):
+Without TensorFlow, `tests/test_model_and_predict.py` is skipped as one module at import time, and the `-rs` summary shows a line like `SKIPPED [1] tests/test_model_and_predict.py: could not import 'tensorflow'`. With NumPy and Pillow installed, that should be the only skip. The summary line from a run on 2026-12-31 in this environment (Windows, Python 3.11.9, NumPy and Pillow installed, TensorFlow not importable):
 
 ```
-87 passed, 1 skipped in 1.29s
+88 passed, 1 skipped in 2.40s
 ```
+
+The skip line is `SKIPPED [1] tests/test_model_and_predict.py:5: could not import 'tensorflow': No module named 'tensorflow.python'`.
 
 Without NumPy or Pillow, the dataset and prediction tests are skipped as well.
 
-The with-TensorFlow run has not been recorded for this version of the suite, so no pass count is quoted for it here. Run it and read the summary line.
+The with-TensorFlow run on 2026-12-31 (`C:\pv`, Python 3.11.9, NumPy 2.4.6, TensorFlow 2.21.0) gave:
+
+```
+91 passed in 5.91s
+```
+
+An earlier review reported `20 passed, 8 skipped`. That result could not be reproduced in either environment above.
 
 **Green-but-skipped is not full coverage.** Check that the summary has no `skipped` before relying on a run.
 
@@ -30,7 +38,7 @@ Run `pytest --co -q` to see the current test count for each file.
 - `tests/test_predict_args.py`: bad `--top-k` and `--min-confidence` values exit with code 2 before the model loads.
 - `tests/test_model_checks.py`: the class-count check against the model's output size.
 - `tests/test_config.py`: species config loading and validation.
-- `tests/test_repo_hygiene.py`: generated paths are git-ignored. Copies the project `.gitignore` into a temporary repository, creates generated paths (pytest temp folders, `.mypy_cache/`, downloaded photos and `LICENSES.csv`, `reports/`, model files) and source files, then checks with `git check-ignore` that exactly the generated paths are ignored. Skipped if git is not installed.
+- `tests/test_repo_hygiene.py`: two checks on generated files. `test_generated_paths_are_git_ignored` copies the project `.gitignore` into a temporary repository, creates generated paths (pytest temp folders, `.mypy_cache/`, downloaded photos and `LICENSES.csv`, `reports/`, model files) and source files, then checks with `git check-ignore` that exactly the generated paths are ignored. `test_no_generated_file_is_tracked` runs `git ls-files -ci --exclude-standard` on the project and fails if any tracked file matches `.gitignore`; an ignore rule alone does not untrack a file already in git. Both are skipped if git is not installed; the second is also skipped if the project is not the root of a git checkout (it compares `git rev-parse --show-toplevel` with the project folder, so a project unpacked inside an unrelated repository is skipped rather than checked against that repository).
 
 ## Limits
 

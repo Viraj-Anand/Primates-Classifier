@@ -1,8 +1,38 @@
 # Progress report
 
-## Current state (2026-12-26)
+## Current state (2026-12-31)
 
-Test files that exist: `tests/test_dataset_utils.py` (15 tests), `tests/test_model_and_predict.py` (3), `tests/test_build_dataset_and_predict_cli.py` (19), `tests/test_repo_hygiene.py` (1). Total 38 (`pytest --co -q`).
+Test files and counts (`pytest --co -q`, 88 tests without TensorFlow, 91 with it):
+
+| File | Tests |
+|------|-------|
+| `tests/test_dataset_utils.py` | 19 |
+| `tests/test_model_and_predict.py` | 3 with TensorFlow, 0 without (module skipped at import) |
+| `tests/test_build_dataset_and_predict_cli.py` | 33 |
+| `tests/test_config.py` | 18 |
+| `tests/test_model_checks.py` | 4 |
+| `tests/test_predict_args.py` | 3 |
+| `tests/test_predict_json.py` | 9 |
+| `tests/test_repo_hygiene.py` | 2 |
+
+`tests/test_repo_hygiene.py` has two tests:
+- `test_generated_paths_are_git_ignored`: copies `.gitignore` into a temporary repo and checks with `git check-ignore` that exactly the generated paths are ignored.
+- `test_no_generated_file_is_tracked`: runs `git ls-files -ci --exclude-standard` on the project and fails if any tracked file matches `.gitignore`. Skipped if the project is not a git checkout.
+
+Results, run 2026-12-31:
+- System Python 3.11, NumPy and Pillow installed, no TensorFlow importable: `python -m pytest -q -rs --strict-markers` gives `88 passed, 1 skipped in 2.40s`. The skip line is `SKIPPED [1] tests/test_model_and_predict.py:5: could not import 'tensorflow': No module named 'tensorflow.python'`. That is the only skip. Both `test_repo_hygiene.py` tests passed, not skipped (checked with `-v`).
+- `C:\pv\Scripts\python.exe -m pytest -q -rs --strict-markers` (Python 3.11.9, NumPy 2.4.6, TensorFlow 2.21.0): reported `91 passed in 5.91s`, no skips. This was not re-run in the 2026-12-31 session below, so it is a prior report, not a fresh result.
+- An earlier review reported `20 passed, 8 skipped`. I could not reproduce that. Neither environment above gives it, and I cannot say where it came from.
+
+Hygiene fix status: the generated fixture folders are untracked (`git rm -r --cached .pytest_tmp pytest-of-unknown`). `git diff --name-status main...HEAD` shows 453 deleted paths: 401 under `.pytest_tmp/` and 52 under `pytest-of-unknown/`. The files stay on disk and are ignored. Test runs no longer change tracked files.
+
+Older sections below mention `tests/test_train_utils.py`, `sandbox/pytest_sandbox.ini` and `img_classification.ipynb`. None of these exist in the repo now. They are kept as history.
+
+## History: state on 2026-12-26 (superseded by the section above)
+
+The test names and counts below are out of date. `test_pytest_temp_folders_are_git_ignored` and the `--basetemp` string check no longer exist, and 38 is not the current count. Kept as a record of what was fixed that day.
+
+Test files that existed then: `tests/test_dataset_utils.py` (15 tests), `tests/test_model_and_predict.py` (3), `tests/test_build_dataset_and_predict_cli.py` (19), `tests/test_repo_hygiene.py` (1). Total 38 (`pytest --co -q`).
 
 | # | Problem | Fix |
 |---|---------|-----|
@@ -15,7 +45,17 @@ Results:
 - `C:\pv\Scripts\python.exe -m pytest -q -rs --strict-markers` (Python 3.11.9, NumPy 2.4.6, TensorFlow 2.21.0): **38 passed**, no skips.
 - System Python (no working TensorFlow import: `No module named 'tensorflow.python'`): **35 passed, 1 skipped**. The skip is `tests/test_model_and_predict.py`, reason shown by `-rs`.
 
-Older sections below mention `tests/test_train_utils.py`, `sandbox/pytest_sandbox.ini` and `img_classification.ipynb`. None of these exist in the repo now. They are kept as history.
+## Pass: make the git-ignore rules real (2026-12-31)
+
+Problem: the sections below say `.gitignore` covers `data/`, `reports/`, model files and pytest temp folders. On this branch it did not. The file still had only the four original lines, so `tests/test_repo_hygiene.py::test_generated_paths_are_git_ignored` failed (`set() == {...}`). `data/LICENSES.csv` lists observer usernames, so an unignored `data/` is a real leak risk.
+
+| # | Problem | Fix |
+|---|---------|-----|
+| 1 | The generated-path rules were never written to `.gitignore` | Appended `.pytest_tmp/`, `pytest-of-*/`, `.mypy_cache/`, `data/`, `reports/`, `*.keras`, `*.tflite`, `*.classes.json`. The four original lines are unchanged and the file keeps CRLF endings |
+
+Results: `python -m pytest -q -rs --strict-markers` (Python 3.11.9, no TensorFlow importable): **87 passed, 1 skipped**. The skip is `tests/test_model_and_predict.py`.
+
+Done (2026-12-31, follow-up): the tracked fixtures are untracked with `git rm -r --cached .pytest_tmp pytest-of-unknown`, 453 deleted paths on the branch, and `test_no_generated_file_is_tracked` guards against them returning. See *Current state (2026-12-31)*.
 
 ## Pass: git-ignore rules and hygiene test (2026-12-30)
 
@@ -29,7 +69,7 @@ Problem: the hygiene test failed. `.pytest_tmp/` and `pytest-of-*/` were not ign
 
 Results:
 - `python -m pytest -q -rs --strict-markers` (Python 3.11.9, no TensorFlow): **87 passed, 1 skipped**. The skip is `tests/test_model_and_predict.py` (`could not import 'tensorflow'`), as expected.
-- Test runs prune the tracked `.pytest_tmp/` fixtures, so `git status` shows them as deleted. These files are still tracked in git; see the note in the summary. Ignoring them does not untrack them.
+- Test runs rewrote the tracked `.pytest_tmp/` fixtures, so `git status` showed them as modified. Ignoring them did not untrack them; that was fixed in the 2026-12-31 pass.
 
 ## Previous pass: sandbox collection error (2026-11-23)
 
