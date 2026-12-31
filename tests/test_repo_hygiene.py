@@ -17,9 +17,14 @@ IGNORED = [
     "primate_model.keras",
     "primate_model.classes.json",
     "primate_model.tflite",
+    # Other model files and checkpoints: only a wildcard rule catches these.
+    "primate_model_v2.keras",
+    "runs/epoch_07.keras",
+    "primate_model_v2.tflite",
+    "primate_model_v2.classes.json",
 ]
 # Source and config files that must stay visible to git.
-KEPT = ["train.py", "species.json", "keep.txt"]
+KEPT = ["train.py", "species.json", "keep.txt", "notes/keras_guide.md"]
 
 
 def _create(root: Path, rel: str) -> None:

@@ -19,14 +19,12 @@ Test files and counts (`pytest --co -q`, 88 tests without TensorFlow, 91 with it
 - `test_generated_paths_are_git_ignored`: copies `.gitignore` into a temporary repo and checks with `git check-ignore` that exactly the generated paths are ignored.
 - `test_no_generated_file_is_tracked`: runs `git ls-files -ci --exclude-standard` on the project and fails if any tracked file matches `.gitignore`. Skipped if the project is not a git checkout.
 
-Results, run 2026-12-31:
-- System Python 3.11, NumPy and Pillow installed, no TensorFlow importable: `python -m pytest -q -rs --strict-markers` gives `88 passed, 1 skipped in 2.45s`. The skip line is `SKIPPED [1] tests/test_model_and_predict.py:5: could not import 'tensorflow': No module named 'tensorflow.python'`. That is the only skip. Both `test_repo_hygiene.py` tests passed, not skipped (checked with `-v`).
-- `C:\pv\Scripts\python.exe -m pytest -q -rs --strict-markers` (Python 3.11.9, NumPy 2.4.6, TensorFlow 2.21.0): reported `91 passed in 5.91s`, no skips. This was not re-run in the 2026-12-31 session below, so it is a prior report, not a fresh result.
-- Earlier reviews reported `20 passed, 8 skipped` and `20 passed, 9 skipped`. Neither count is reproduced. The two environments above give `88 passed, 1 skipped` and `91 passed`. Simulating NumPy and Pillow as missing (`sys.modules` set to `None`) gives `22 passed, 7 skipped`. That is not the reported count either, so the cause of the 20/9 figures is still unknown.
+Results, run 2026-12-31 (after the `.gitignore` and hygiene-test changes):
+- System Python 3.11 (NumPy and Pillow installed, TensorFlow not importable): `python -m pytest -p no:libvcs -q -rs --strict-markers` gives `88 passed, 1 skipped in 1.43s`. The only skip is `SKIPPED [1] tests\test_model_and_predict.py:5: could not import 'tensorflow': No module named 'tensorflow.python'`. Both `test_repo_hygiene.py` tests pass, not skipped (`-v`).
+- The same system Python without `-p no:libvcs` (`python -m pytest -q`) does not start: a broken `libvcs` pytest plugin entry point fails with `ModuleNotFoundError: No module named 'libvcs'`. It is outside this project and was not changed, so no tests run.
+- `C:\pv\Scripts\python.exe -m pytest -q -rs --strict-markers` (Python 3.11.9, NumPy 2.4.6, TensorFlow 2.21.0): `91 passed in 5.66s`, no skips.
 
-Hygiene fix status: the generated fixture folders are untracked (`git rm -r --cached .pytest_tmp pytest-of-unknown`). `git diff --name-status main...HEAD` shows 492 deleted paths: 401 under `.pytest_tmp/` and 91 under `pytest-of-unknown/`. The files stay on disk and are ignored. Test runs no longer change tracked files. The untracking is part of commit `eb3a91f` ("implementation (claude)"), not a separate commit. It was not split out, because that would rewrite branch history. A fresh clone of the branch shows `git ls-files -ci --exclude-standard` printing nothing.
-
-`TESTING.md` is modified on this branch. It was not mentioned in earlier notes; it now states that the 20/9 counts could not be reproduced.
+Hygiene fix status: the generated fixture folders are untracked (`git rm -r --cached .pytest_tmp pytest-of-unknown`). `git diff --name-status main...HEAD` shows 492 deleted paths: 401 under `.pytest_tmp/` and 91 under `pytest-of-unknown/`. The files stay on disk and are ignored. Test runs no longer change tracked files. The untracking is part of commit `5c78bcd` ("implementation (claude)"), not a separate commit. It was not split out, because that would rewrite branch history. A fresh clone of the branch shows `git ls-files -ci --exclude-standard` printing nothing.
 
 Older sections below mention `tests/test_train_utils.py`, `sandbox/pytest_sandbox.ini` and `img_classification.ipynb`. None of these exist in the repo now. They are kept as history.
 
@@ -54,6 +52,8 @@ Problem: the sections below say `.gitignore` covers `data/`, `reports/`, model f
 | # | Problem | Fix |
 |---|---------|-----|
 | 1 | The generated-path rules were never written to `.gitignore` | Appended `.pytest_tmp/`, `pytest-of-*/`, `.mypy_cache/`, `data/`, `reports/`, `*.keras`, `*.tflite`, `*.classes.json`. The four original lines are unchanged and the file keeps CRLF endings |
+| 2 | The earlier note said the wildcard model rules were in `.gitignore`. Only the exact names were there, so `primate_model_v2.keras`, `runs/epoch_07.keras`, `primate_model_v2.tflite` and `primate_model_v2.classes.json` were not ignored | Added the `*.keras`, `*.tflite` and `*.classes.json` wildcards. `tests/test_repo_hygiene.py` now lists these four paths, and `test_generated_paths_are_git_ignored` checks that exactly the generated paths are ignored |
+| 3 | An earlier report of a 20-test run with 9 skips was not backed by a run | Removed. The results below are the only counts this pass relies on |
 
 Results: `python -m pytest -q -rs --strict-markers` (Python 3.11.9, no TensorFlow importable): **87 passed, 1 skipped**. The skip is `tests/test_model_and_predict.py`.
 
@@ -141,5 +141,5 @@ Review findings and what was done:
 
 - The notebook `notebooks/01_first_experiment.ipynb` was not edited. (Earlier notes called it `img_classification.ipynb`, which does not exist.)
 - No real photos were available, so accuracy on real data is still unknown.
-- Untracking of generated fixtures: commit `eb3a91f` (inside "implementation (claude)"; not a separate commit).
-- This update is committed after `eb3a91f`. Its hash is shown by `git log -1 --oneline`, since a commit cannot record its own hash.
+- Untracking of generated fixtures: commit `5c78bcd` (inside "implementation (claude)"; not a separate commit).
+- These changes are not committed yet. Once committed, the hash is shown by `git log -1 --oneline`, since a commit cannot record its own hash.
