@@ -7,16 +7,26 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("numpy")
-pytest.importorskip("PIL")
-import numpy as np  # noqa: E402
-
-import predict  # noqa: E402
+# numpy/Pillow are needed only by the predict tests. Importing them here must not skip the
+# build_dataset tests, which run without them (see the autouse fixture below).
+try:
+    import numpy as np
+    import predict
+    ML_IMPORT_ERROR = None
+except ImportError as e:
+    ML_IMPORT_ERROR = str(e)
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("build_dataset", ROOT / "scripts" / "build_dataset.py")
 bd = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bd)
+
+
+@pytest.fixture(autouse=True)
+def _skip_predict_tests_without_numpy_or_pillow(request):
+    # Only tests whose names start with test_build_dataset run without numpy/Pillow.
+    if ML_IMPORT_ERROR and not request.node.name.startswith("test_build_dataset"):
+        pytest.skip(f"numpy/Pillow not installed: {ML_IMPORT_ERROR}")
 
 
 def test_build_dataset_keeps_only_allowed_first_photos(tmp_path, monkeypatch):
@@ -64,10 +74,71 @@ def test_build_dataset_keeps_credits_when_api_dies_and_skips_urlless(tmp_path, m
     monkeypatch.setattr(bd, "get", fake_get)
     monkeypatch.setattr(bd.time, "sleep", lambda s: None)
     monkeypatch.setattr(sys, "argv", ["build_dataset.py", "--out", str(tmp_path), "--per-class", "5"])
-    with pytest.raises(urllib.error.URLError):
+    with pytest.raises(SystemExit) as exc:
         bd.main()
+    assert "iNaturalist request failed for chimpanzee" in str(exc.value)
+    assert "api down" in str(exc.value)
     with open(tmp_path / "LICENSES.csv", encoding="utf-8") as f:
         assert [r["file"] for r in csv.DictReader(f)] == ["2.jpg"]
+
+
+@pytest.mark.parametrize("reply", [b"<html>maintenance</html>", b'{"error": "rate limited"}'])
+def test_build_dataset_bad_api_reply_is_one_clear_error(tmp_path, monkeypatch, reply):
+    def fake_get(url):
+        if "api.inaturalist" in url:
+            return reply
+        return b"jpeg"
+
+    monkeypatch.setattr(bd, "get", fake_get)
+    monkeypatch.setattr(bd.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sys, "argv", ["build_dataset.py", "--out", str(tmp_path), "--per-class", "5"])
+    with pytest.raises(SystemExit) as exc:
+        bd.main()
+    assert "iNaturalist request failed for chimpanzee" in str(exc.value)
+    assert (tmp_path / "LICENSES.csv").is_file()  # the credits file is still written
+
+
+@pytest.mark.parametrize("results", [5, "abc", {}])
+def test_build_dataset_results_of_wrong_shape_is_one_clear_error(tmp_path, monkeypatch, results):
+    # valid JSON whose "results" is not a list used to escape as a raw TypeError traceback
+    def fake_get(url):
+        if "api.inaturalist" in url:
+            return json.dumps({"results": results}).encode()
+        return b"jpeg"
+
+    monkeypatch.setattr(bd, "get", fake_get)
+    monkeypatch.setattr(bd.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sys, "argv", ["build_dataset.py", "--out", str(tmp_path), "--per-class", "5"])
+    with pytest.raises(SystemExit) as exc:
+        bd.main()
+    assert "iNaturalist request failed for chimpanzee" in str(exc.value)
+    assert (tmp_path / "LICENSES.csv").is_file()
+
+
+def test_build_dataset_skips_malformed_entries_and_keeps_valid_ones(tmp_path, monkeypatch):
+    obs = [
+        {"photos": [{"license_code": "cc0", "url": "https://x/noid/square.jpg"}]},  # no id
+        "not a dict",                                                               # not an object
+        {"id": 7, "photos": "oops"},                                                # photos not a list
+        {"id": 8, "photos": ["str"]},                                               # first photo not an object
+        {"id": 9, "photos": []},                                                    # no photo at all
+        {"id": 10, "photos": [{"license_code": "cc0", "url": "https://x/10/square.jpg"}]},
+    ]
+
+    def fake_get(url):
+        if "api.inaturalist" in url:
+            page = url.split("&page=")[1].split("&")[0]
+            return json.dumps({"results": obs if page == "1" else []}).encode()
+        return b"jpeg"
+
+    monkeypatch.setattr(bd, "get", fake_get)
+    monkeypatch.setattr(bd.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sys, "argv", ["build_dataset.py", "--out", str(tmp_path), "--per-class", "10"])
+    bd.main()
+    with open(tmp_path / "LICENSES.csv", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert {(r["class"], r["file"]) for r in rows} == {(c, "10.jpg") for c in bd.TAXA}
+    assert sorted(p.name for p in (tmp_path / "gorilla").iterdir()) == ["10.jpg"]
 
 
 def test_build_dataset_rejects_per_class_below_one(monkeypatch, capsys):

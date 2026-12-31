@@ -11,9 +11,9 @@ Credits go to data/LICENSES.csv. Photos are not committed (see .gitignore).
 import argparse
 import csv
 import json
+import sys
 import time
 import urllib.parse
-import sys
 import urllib.request
 from pathlib import Path
 
@@ -68,12 +68,22 @@ def main() -> None:
                 q = urllib.parse.urlencode({
                     **taxon, "quality_grade": "research", "photo_license": LICENSES,
                     "photos": "true", "per_page": 50, "page": page, "order_by": "id"})
-                results = json.loads(get(f"{API}?{q}"))["results"]
+                try:
+                    results = json.loads(get(f"{API}?{q}"))["results"]
+                    if not isinstance(results, list):
+                        raise TypeError(f"'results' is {type(results).__name__}, not a list")
+                except (OSError, ValueError, KeyError, TypeError) as e:
+                    # keep the credits already written (the finally below); stop with one clear line
+                    raise SystemExit(f"iNaturalist request failed for {cls} (page {page}): {e}. "
+                                     "Rerun the same command later; photos already on disk are kept.")
                 if not results:
                     break
                 for obs in results:
+                    if not isinstance(obs, dict) or obs.get("id") is None:
+                        continue  # malformed entry: skip it, keep the rest
                     # the API filter matches if ANY photo qualifies, so check the first photo's own licence
-                    photo = (obs.get("photos") or [{}])[0]
+                    photos = obs.get("photos")
+                    photo = photos[0] if isinstance(photos, list) and photos and isinstance(photos[0], dict) else {}
                     lic = photo.get("license_code")
                     if lic not in ALLOWED or got >= args.per_class:
                         continue

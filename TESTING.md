@@ -10,7 +10,7 @@ Run `pytest -q -rs --strict-markers` and read the summary line. A run with nothi
 Without TensorFlow, `tests/test_model_and_predict.py` is skipped as one module at import time, and the `-rs` summary shows a line like `SKIPPED [1] tests/test_model_and_predict.py: could not import 'tensorflow'`. With NumPy and Pillow installed, that should be the only skip. The summary line from a run on 2026-12-31 in this environment (Windows, Python 3.11.9, NumPy and Pillow installed, TensorFlow not importable):
 
 ```
-88 passed, 1 skipped in 1.43s
+90 passed, 1 skipped in 2.74s
 ```
 
 The skip line is `SKIPPED [1] tests/test_model_and_predict.py:5: could not import 'tensorflow': No module named 'tensorflow.python'`.
@@ -22,7 +22,7 @@ On a Python where an unrelated pytest plugin fails at startup (for example, a br
 The with-TensorFlow run on 2026-12-31 (`C:\pv`, Python 3.11.9, NumPy 2.4.6, TensorFlow 2.21.0) gave:
 
 ```
-91 passed in 5.66s
+93 passed in 10.15s
 ```
 
 Repo hygiene check on 2026-12-31 (project is a git checkout, so nothing is skipped for that reason):
