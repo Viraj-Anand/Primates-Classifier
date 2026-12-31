@@ -10,6 +10,7 @@
 import argparse
 import json
 import math
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -70,6 +71,9 @@ def describe(probs: NDArray[Any], classes: Sequence[str], top_k: int, min_conf: 
 
 def grad_cam(model: Any, arr: NDArray[Any]) -> NDArray[Any]:
     """Heat-map (0-1) of where the last conv layer looked for the predicted class."""
+    if not any(layer.name == "last_conv" for layer in model.layers):  # check before the TensorFlow import
+        raise SystemExit("this model has no layer named 'last_conv', so --explain cannot draw a heat-map: "
+                         "retrain with train.py, which names that layer.")
     import tensorflow as tf
     with tf.GradientTape() as tape:
         x = tf.convert_to_tensor(arr[None])
