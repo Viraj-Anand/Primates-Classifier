@@ -141,6 +141,58 @@ def test_build_dataset_skips_malformed_entries_and_keeps_valid_ones(tmp_path, mo
     assert sorted(p.name for p in (tmp_path / "gorilla").iterdir()) == ["10.jpg"]
 
 
+@pytest.mark.parametrize("bad_obs", [
+    {"id": 30, "photos": [{"license_code": ["cc0"], "url": "https://x/30/square.jpg"}]},   # list licence (unhashable)
+    {"id": 31, "photos": [{"license_code": {"a": 1}, "url": "https://x/31/square.jpg"}]},  # dict licence (unhashable)
+    {"id": {"a": 1}, "photos": [{"license_code": "cc0", "url": "https://x/dict/square.jpg"}]},  # dict id -> bad file name
+])
+def test_build_dataset_skips_unhashable_licence_and_non_int_id(tmp_path, monkeypatch, bad_obs):
+    # an unhashable licence used to raise TypeError at "in ALLOWED", and a dict id gave a file name
+    # containing ':' that write_bytes rejects on Windows; both aborted the whole run
+    obs = [bad_obs, {"id": 32, "photos": [{"license_code": "cc0", "url": "https://x/32/square.jpg"}]}]
+
+    def fake_get(url):
+        if "api.inaturalist" in url:
+            page = url.split("&page=")[1].split("&")[0]
+            return json.dumps({"results": obs if page == "1" else []}).encode()
+        return b"jpeg"
+
+    monkeypatch.setattr(bd, "get", fake_get)
+    monkeypatch.setattr(bd.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sys, "argv", ["build_dataset.py", "--out", str(tmp_path), "--per-class", "10"])
+    bd.main()  # must complete
+    with open(tmp_path / "LICENSES.csv", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert {(r["class"], r["file"]) for r in rows} == {(c, "32.jpg") for c in bd.TAXA}
+    assert sorted(p.name for p in (tmp_path / "gorilla").iterdir()) == ["32.jpg"]
+
+
+def test_build_dataset_skips_entries_with_wrong_url_or_user_types(tmp_path, monkeypatch):
+    # A number where the URL should be, or a string where the observer should be, used to raise
+    # AttributeError: that is not an OSError, so the whole download run stopped.
+    obs = [
+        {"id": 20, "user": {"login": "a"}, "photos": [{"license_code": "cc0", "url": 12345}]},
+        {"id": 21, "user": "not an object", "photos": [{"license_code": "cc0", "url": "https://x/21/square.jpg"}]},
+        {"id": 22, "user": {"login": "c"}, "photos": [{"license_code": "cc0", "url": "https://x/22/square.jpg"}]},
+    ]
+
+    def fake_get(url):
+        if "api.inaturalist" in url:
+            page = url.split("&page=")[1].split("&")[0]
+            return json.dumps({"results": obs if page == "1" else []}).encode()
+        return b"jpeg"
+
+    monkeypatch.setattr(bd, "get", fake_get)
+    monkeypatch.setattr(bd.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sys, "argv", ["build_dataset.py", "--out", str(tmp_path), "--per-class", "10"])
+    bd.main()
+    with open(tmp_path / "LICENSES.csv", encoding="utf-8") as f:
+        rows = {(r["class"], r["file"]): r for r in csv.DictReader(f)}
+    assert {f for c, f in rows if c == "gorilla"} == {"21.jpg", "22.jpg"}
+    assert rows[("gorilla", "21.jpg")]["observer"] == ""
+    assert rows[("gorilla", "22.jpg")]["observer"] == "c"
+
+
 def test_build_dataset_rejects_per_class_below_one(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["build_dataset.py", "--per-class", "0"])
     with pytest.raises(SystemExit) as e:

@@ -79,20 +79,21 @@ def main() -> None:
                 if not results:
                     break
                 for obs in results:
-                    if not isinstance(obs, dict) or obs.get("id") is None:
-                        continue  # malformed entry: skip it, keep the rest
+                    if not isinstance(obs, dict) or not isinstance(obs.get("id"), int):
+                        continue  # malformed entry (id must be an int: it becomes the file name): skip it
                     # the API filter matches if ANY photo qualifies, so check the first photo's own licence
                     photos = obs.get("photos")
                     photo = photos[0] if isinstance(photos, list) and photos and isinstance(photos[0], dict) else {}
                     lic = photo.get("license_code")
-                    if lic not in ALLOWED or got >= args.per_class:
+                    # a list or dict licence is unhashable: "in ALLOWED" would raise TypeError, so check the type first
+                    if not isinstance(lic, str) or lic not in ALLOWED or got >= args.per_class:
                         continue
                     name = f"{obs['id']}.jpg"
                     if (cls, name) in rows and (out / cls / name).is_file():
                         got += 1
                         continue
                     url = photo.get("url")
-                    if not url:
+                    if not isinstance(url, str) or not url:  # a non-string URL would raise AttributeError below
                         continue
                     try:
                         data = get(url.replace("square", "medium"))
@@ -100,7 +101,9 @@ def main() -> None:
                         print(f"skip {name}: {e}")
                         continue
                     (out / cls / name).write_bytes(data)
-                    rows[(cls, name)] = [cls, name, obs["id"], lic, (obs.get("user") or {}).get("login", ""), obs.get("uri", "")]
+                    user = obs.get("user")
+                    login = user.get("login", "") if isinstance(user, dict) else ""
+                    rows[(cls, name)] = [cls, name, obs["id"], lic, login, obs.get("uri", "")]
                     got += 1
                     time.sleep(0.2)  # be polite to the API
                 page += 1
