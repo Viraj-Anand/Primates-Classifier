@@ -23,7 +23,16 @@ The with-TensorFlow run on 2026-12-31 (`C:\pv`, Python 3.11.9, NumPy 2.4.6, Tens
 91 passed in 5.91s
 ```
 
-An earlier review reported `20 passed, 8 skipped`. That result could not be reproduced in either environment above.
+Earlier reports of `20 passed, 8 skipped` and `20 passed, 9 skipped` could not be reproduced in either environment above, and their cause is unknown. Only the two summaries above are backed by a run. Do not compare a new run against the 20-test figures.
+
+Repo hygiene check on 2026-12-31 (project is a git checkout, so nothing is skipped for that reason):
+
+```
+tests/test_repo_hygiene.py::test_generated_paths_are_git_ignored PASSED
+tests/test_repo_hygiene.py::test_no_generated_file_is_tracked PASSED
+```
+
+Both were run with `pytest tests/test_repo_hygiene.py -v -rs --strict-markers`. A zip download or a copy outside a git checkout would show the second one as `SKIPPED` with the reason "project is not the root of a git checkout".
 
 **Green-but-skipped is not full coverage.** Check that the summary has no `skipped` before relying on a run.
 
