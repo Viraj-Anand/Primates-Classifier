@@ -166,6 +166,9 @@ def main() -> None:
         ap.error("--min-confidence must be between 0 and 1")
     if args.json and (args.list_classes or args.source is not None):
         ap.error("--json works only with a photo or --demo")
+    if args.demo and args.species_config:
+        # The species check reads the model's .classes.json, but --demo trains its own model, so the check would test the wrong model.
+        ap.error("--demo cannot be combined with --species-config: the check would test the default model, not the demo model")
 
     if args.species_config:
         try:
