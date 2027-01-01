@@ -185,6 +185,8 @@ def main() -> None:
         ap.error("--explain needs a photo; it does nothing with --source")
     if not args.photo and args.source is None and not args.demo:
         ap.error("give a photo, --source, or --demo")
+    if args.demo and (args.photo or args.source is not None):
+        ap.error("--demo makes its own photo: give no photo and no --source")  # before any training starts
     if args.demo:
         tmp = Path(tempfile.mkdtemp(prefix="primates_demo_"))
         args.model = str(tmp / "demo_model.keras")
