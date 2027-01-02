@@ -112,7 +112,8 @@ def main() -> None:
         with open(out / "LICENSES.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["class", "file", "observation_id", "license", "observer", "url"])
-            w.writerows(rows.values())
+            # only credit photos that are still on disk (a deleted photo must not stay credited)
+            w.writerows(row for (cls, name), row in rows.items() if (out / cls / name).is_file())
 
 
 if __name__ == "__main__":

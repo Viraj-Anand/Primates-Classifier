@@ -269,6 +269,24 @@ def test_build_dataset_rerun_keeps_existing_and_adds_no_duplicates(tmp_path, mon
         assert len(list(csv.DictReader(f))) == len(bd.TAXA)
 
 
+def test_build_dataset_rerun_drops_credit_rows_for_photos_no_longer_on_disk(tmp_path, monkeypatch):
+    # A photo deleted by hand must not keep its credit row: LICENSES.csv would credit a picture that is gone.
+    cls = "chimpanzee"
+    (tmp_path / cls).mkdir()
+    (tmp_path / cls / "1.jpg").write_bytes(b"jpeg")  # still on disk
+    with open(tmp_path / "LICENSES.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["class", "file", "observation_id", "license", "observer", "url"])
+        w.writerow([cls, "1.jpg", "1", "cc0", "a", ""])
+        w.writerow([cls, "2.jpg", "2", "cc0", "b", ""])  # its photo was deleted; the API no longer returns it
+    monkeypatch.setattr(bd, "get", lambda url: json.dumps({"results": []}).encode())
+    monkeypatch.setattr(bd.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sys, "argv", ["build_dataset.py", "--out", str(tmp_path), "--per-class", "5"])
+    bd.main()
+    with open(tmp_path / "LICENSES.csv", encoding="utf-8") as f:
+        assert {(r["class"], r["file"]) for r in csv.DictReader(f)} == {(cls, "1.jpg")}
+
+
 @pytest.mark.parametrize("value", ["abc", "-1", "front"])
 def test_bad_camera_source_rejected(monkeypatch, value):
     with pytest.raises(SystemExit):
