@@ -49,7 +49,7 @@ def test_string_entries_and_sorted_class_names(tmp_path):
 
 @pytest.mark.parametrize("data", [
     "not json", "{}", {"species": []}, {"species": [3]}, {"species": [{"taxon_id": 1}]},
-    {"species": ["a", "a"]}, {"species": ["../x"]}, {"species": [{"name": "a", "taxon_id": "7"}]},
+    {"species": ["a", "a"]}, {"species": ["Lion", "lion"]}, {"species": ["../x"]}, {"species": [{"name": "a", "taxon_id": "7"}]},
     {"species": [{"name": "a", "taxon_id": True}]}, {"species": [{"name": "a", "taxon_name": ""}]},
 ])
 def test_bad_configs_raise_value_error(tmp_path, data):

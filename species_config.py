@@ -40,9 +40,11 @@ def load_species_config(path: str | Path) -> list[dict[str, Any]]:
         if (not isinstance(name, str) or not name.strip() or name != name.strip()
                 or any(c in name for c in '/\\:*?"<>|') or name.startswith(".") or name in (".", "..")):
             raise ValueError(f"species config {path}: entry {i} needs a plain folder-safe \"name\", got {name!r}")
-        if name in seen:
-            raise ValueError(f"species config {path}: duplicate name {name!r}")
-        seen.add(name)
+        # Windows and macOS folders are case-insensitive, so "Lion" and "lion" would share data/lion.
+        key = name.casefold()
+        if key in seen:
+            raise ValueError(f"species config {path}: duplicate name {name!r} (names differing only in case share one folder)")
+        seen.add(key)
         tid = item.get("taxon_id")
         if tid is not None and (type(tid) is not int or tid < 1):
             raise ValueError(f"species config {path}: {name!r} taxon_id must be a positive whole number")
